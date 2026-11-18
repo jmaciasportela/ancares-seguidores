@@ -16,7 +16,7 @@ from ..schemas import ProvisionalIn, ScorerJoinIn
 from ..scoring_format import ResultError, format_of, validate_partials
 from ..serializers import Ctx, _aware, match_out, provisional_out
 from ..services.logos import logo_map
-from ..services.live import is_lead, is_stale, live_map
+from ..services.live import is_lead, is_stale, live_map, live_window
 from ..services.provisional import prov_key, provisional_map
 
 router = APIRouter(prefix="/api", tags=["scoring"])
@@ -120,6 +120,8 @@ def scoring_matches(request: Request, session: Session = Depends(get_session)):
             mine = row is not None and is_lead(row, who.scorer.id if who.scorer else None, admin)
             item.update(
                 live_by=row.lead_name if busy and not mine else None,
+                # ¿Se puede emitir ya en directo? (para un anotador, desde 3 h antes; el admin, siempre)
+                live_window=live_window(m, now, admin),
                 category=cat.name,
                 category_slug=cat.slug,
                 score_format=format_of(cat.score_format),

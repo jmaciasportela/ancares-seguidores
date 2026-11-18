@@ -90,7 +90,9 @@ def test_weather_endpoint_and_after_match(client, ranking_bytes, calendar_bytes,
     detail = client.get("/api/categories/infantil").json()
     nxt, after = detail["next_match"], detail["after_match"]
     assert nxt and after and nxt["id"] != after["id"]
-    assert after["starts_at"] >= nxt["starts_at"]
+    # Según el día en que se ejecute, el siguiente puede ser uno aún sin fecha (se espera con su jornada)
+    assert after["starts_at"] is None or after["starts_at"] >= nxt["starts_at"]
+    assert nxt["starts_at"]
 
     seen = {}
     monkeypatch.setattr("app.routers.public.forecast_for",

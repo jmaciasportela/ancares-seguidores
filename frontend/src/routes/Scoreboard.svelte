@@ -6,7 +6,7 @@
   import ScorePad from '../components/ScorePad.svelte';
   import TeamBadge from '../components/TeamBadge.svelte';
   import { api, resource } from '../lib/api.js';
-  import { formatWhen, isOursName, partialsText, shortTeam } from '../lib/format.js';
+  import { formatTime, formatWhen, isOursName, partialsText, shortTeam } from '../lib/format.js';
   import { claimLive, createEmitter, fromLive, hasProgress, liveScoreText, toLive } from '../lib/live.js';
   import { fly } from '../lib/motion.js';
   import { go, route } from '../lib/router.js';
@@ -56,6 +56,7 @@
   let showAll = $state(false);
   const nearby = $derived(candidates.filter((c) => c.in_window !== false));
   const others = $derived(candidates.filter((c) => c.in_window === false));
+  const selectedMatch = $derived(candidates.find((c) => c.id === selected) || null);
   const sameMatch = (c, g) => !!g && c.category_id === g.category_id && c.round_no === g.round_no && c.home === g.home && c.away === g.away;
   const rivalOf = (m) => (isOursName(m.home) ? m.away : m.home);
   const rivalLogo = (m) => (isOursName(m.home) ? m.away_logo : m.home_logo);
@@ -87,8 +88,12 @@
     const m = candidates.find((c) => c.id === selected);
     if (m) {
       // Con código de anotador, el partido se retransmite en directo
-      if ($scorer.can_publish && m.live_id) await goLive(m);
-      else game = linkedGame(m);
+      if (!$scorer.can_publish || !m.live_id) game = linkedGame(m);
+      else if (m.live_window && !m.live_window.open) {
+        // Aún no se puede emitir: se lleva en el móvil y empieza a emitirse solo cuando se abra
+        // (la barra lo indica: «Sin emitir · directo a las…»)
+        game = { ...linkedGame(m), wantLive: true };
+      } else await goLive(m);
     } else {
       const home = freeHome.trim() || 'Ancares';
       const away = freeAway.trim() || 'Rival';
@@ -113,6 +118,7 @@
   const pickMatch = (m) => ({
     id: m.id,
     live_id: m.live_id,
+    live_opens_at: m.live_window?.opens_at ?? null,
     category_id: m.category_id,
     category: m.category,
     category_slug: m.category_slug,
@@ -141,8 +147,8 @@
     } catch (err) {
       if (err.status === 409 && err.data?.by) conflict = { ...err.data, m };
       else {
-        game = linkedGame(m);
-        toast(`${err.message} El marcador no se emitirá en directo.`, 'error', 5000);
+        game = { ...linkedGame(m), wantLive: true };
+        toast(`${err.message}. De momento, sin emitir: toca «Sin emitir» para volver a intentarlo.`, 'error', 6000);
       }
     } finally {
       starting = false;
@@ -199,6 +205,20 @@
   });
 
   const onAir = $derived(!!liveId && liveInfo && !['lost', 'revoked', 'stopped'].includes(liveInfo.status));
+  // Partido de liga que se está llevando sin emitir (directo aún cerrado, fallo de red o se paró a mano)
+  const offAir = $derived(!!game?.match?.live_id && $scorer.can_publish && !liveId && game.status !== 'finished');
+  const opensAt = $derived(offAir && game.wantLive && game.match.live_opens_at ? game.match.live_opens_at : null);
+  const offAirLabel = $derived(
+    !offAir ? '' : opensAt && new Date(opensAt) > new Date() ? `⚪ Sin emitir · directo a las ${formatTime(opensAt)}` : '⚪ Sin emitir · tocar para emitir',
+  );
+  // Cuando se abre el directo, empieza a emitirse solo
+  $effect(() => {
+    if (!opensAt) return;
+    const wait = Math.max(new Date(opensAt).getTime() - Date.now(), 0) + 2000;
+    const t = setTimeout(() => resumeLive(), Math.min(wait, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  });
+
   const liveLabel = $derived.by(() => {
     if (!liveId || !liveInfo) return '';
     if (liveInfo.status === 'ok') return `🔴 Directo · 👀 ${liveInfo.viewers}`;
@@ -393,7 +413,10 @@
       </div>
     {/if}
     {#if !loadingCandidates && !nearby.length}
-      <p class="muted small">No hay partidos de Ancares en estos días. Puedes llevar un partido libre.</p>
+      <p class="muted small">
+        No hay partidos de Ancares en estos días: aparecen aquí desde 2 días antes y el directo se abre 3 horas antes del partido.
+        Mientras, puedes llevar un partido libre (sin directo){others.length ? ' o elegir uno en «Otro día u otra hora»' : ''}.
+      </p>
     {/if}
     {#if others.length}
       <button class="btn ghost more" onclick={() => (showAll = !showAll)} aria-expanded={showAll}>
@@ -414,7 +437,16 @@
     <button class="btn primary start" onclick={start} disabled={!selected || starting}>
       <Icon name="score" size={20} /> {starting ? 'Conectando…' : 'Empezar'}
     </button>
-    {#if $scorer.can_publish && selected !== 'free'}
+    {#if !$scorer.can_publish}
+      <p class="muted small center">Para que las familias lo sigan en directo hace falta un código de anotador (Club → Funciones extra).</p>
+    {:else if selected === 'free'}
+      <p class="warn-note small center">Los partidos libres <b>no se emiten en directo</b>: solo se llevan en este móvil. Para retransmitir, elige un partido de liga.</p>
+    {:else if selectedMatch?.live_window && !selectedMatch.live_window.open}
+      <p class="muted small center">
+        ⏳ {selectedMatch.live_window.reason}{selectedMatch.live_window.opens_at ? ` (${formatWhen(selectedMatch.live_window.opens_at)})` : ''}.
+        Puedes empezar ya sin emitir: cuando llegue la hora, empezará a emitirse solo.
+      </p>
+    {:else}
       <p class="muted small center">🔴 Se emitirá en directo: cualquiera podrá seguirlo desde la app.</p>
     {/if}
   </div>
@@ -423,7 +455,10 @@
     <header class="bar">
       <button class="icon-btn" onclick={() => go('/')} aria-label="Salir (el partido se guarda)"><Icon name="back" size={22} /></button>
       <div class="status">
-        <b>Set {setNo}{#if liveLabel}<em class="onair" class:on={onAir}>{liveLabel}</em>{/if}</b>
+        <b>
+          Set {setNo}{#if liveLabel}<em class="onair" class:on={onAir}>{liveLabel}</em>{/if}
+          {#if offAirLabel}<button class="onair offair" onclick={() => resumeLive()}>{offAirLabel}</button>{/if}
+        </b>
         <span>{teamName('home')} {won.home} – {won.away} {teamName('away')}</span>
       </div>
       <button class="icon-btn" onclick={() => (menuOpen = true)} aria-label="Opciones"><Icon name="more" size={22} /></button>
@@ -771,6 +806,21 @@
     letter-spacing: 0.04em;
     background: rgba(255, 255, 255, 0.12);
     color: #ffcf6e;
+  }
+  .onair.offair {
+    display: inline-block;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+  }
+  .warn-note {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(242, 165, 22, 0.14);
+    line-height: 1.4;
   }
   .onair.on {
     background: #fff;

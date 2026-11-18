@@ -277,3 +277,24 @@ def test_initial_zero_zero_is_kept(client, league):
         assert r.json()["seq"] == seq + 1
         msg = next_msg(ws, "state")
         assert msg["state"]["sets"] == [[0, 0, False]] and msg["on"] is True
+
+
+def test_scoring_list_says_when_live_opens(client, league):
+    """La lista del marcador dice si el directo ya está abierto y, si no, desde cuándo."""
+    lid = league
+    as_scorer = scorers(client, "Ana")
+    as_scorer("Ana")
+    item = next(i for i in client.get("/api/scoring/matches").json() if i["live_id"] == lid)
+    assert item["live_window"] == {"open": True, "opens_at": None, "reason": None}  # empezó hace 20 min
+
+    with SessionLocal() as s:  # el partido pasa a ser pasado mañana
+        m = s.scalars(select(Match).where(Match.home == OURS, Match.away == "VCV Castilla")).first()
+        m.starts_at = datetime.now(timezone.utc) + timedelta(days=1, hours=20)
+        s.commit()
+    item = next(i for i in client.get("/api/scoring/matches").json() if i["live_id"] == lid)
+    w = item["live_window"]
+    assert w["open"] is False and "3 horas antes" in w["reason"] and w["opens_at"]
+    # El admin puede emitirlo ya
+    as_scorer("admin")
+    item = next(i for i in client.get("/api/scoring/matches").json() if i["live_id"] == lid)
+    assert item["live_window"]["open"] is True

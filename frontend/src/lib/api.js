@@ -75,12 +75,18 @@ export function resource(path) {
   let fetchedAt = 0;
   let stale = false;
 
-  async function refresh() {
+  function refresh() {
     if (inflight) return inflight;
     fetchedAt = Date.now();
     stale = false;
-    store.update((s) => ({ ...s, loading: true }));
-    inflight = api(path)
+    // Nada se toca de forma síncrona: resource() se llama dentro de $derived y al
+    // destruir componentes, y ahí Svelte no deja cambiar el estado que otros usan
+    // (lanzaba state_unsafe_mutation y la app se quedaba congelada)
+    inflight = Promise.resolve()
+      .then(() => {
+        store.update((s) => ({ ...s, loading: true }));
+        return api(path);
+      })
       .then((data) => {
         writeCache(path, data);
         store.set({ data, loading: false, error: null });

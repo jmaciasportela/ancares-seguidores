@@ -84,6 +84,17 @@ def is_lead(row: LiveScore, scorer_id: Optional[int], admin: bool) -> bool:
     return row.scorer_id == scorer_id
 
 
+def live_window(m: Match, now: datetime, admin: bool = False) -> dict:
+    """¿Puede quien anota emitir este partido ya? Y, si no, desde cuándo."""
+    try:
+        check_open(m, now, admin)
+        return {"open": True, "opens_at": None, "reason": None}
+    except LiveError as err:
+        start = _aware(m.starts_at) if m.starts_at else None
+        opens = start - OPENS_BEFORE if start and now < start - OPENS_BEFORE else None
+        return {"open": False, "opens_at": opens.isoformat() if opens else None, "reason": str(err)}
+
+
 def check_open(m: Match, now: datetime, admin: bool = False) -> None:
     if m.home_sets is not None:
         raise LiveError(409, "La federación ya ha publicado el resultado oficial de este partido")
