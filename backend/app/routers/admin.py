@@ -21,7 +21,8 @@ from ..db import get_session
 from ..models import Category, Feedback, LiveScore, Match, ProvisionalResult, Scorer, Standing, SyncLog, Team, competition_order, utcnow
 from ..parsers.common import ParseError, norm
 from ..schemas import (
-    BulkIn, CategoryIn, FeedbackPatch, LoginIn, LogoSearchIn, LogoUrlIn, MatchIn, ParseIn, ScheduleIn, ScorerIn, SyncIn,
+    BulkIn, CategoryIn, FeedbackPatch, LoginIn, LogoSearchIn, LogoUrlIn, MatchIn, ParseIn, ScheduleIn, ScorerIn, SeasonIn,
+    SyncIn,
 )
 from ..serializers import category_admin, iso, provisional_out, round_dates, round_shift
 from ..services.fetcher import make_client
@@ -36,7 +37,7 @@ from ..services.logos import (
     sync_teams_from_standings,
 )
 from ..services.logos_fvcl import search_category_logos
-from ..services import live, schedule, tournament, usage
+from ..services import live, schedule, season, tournament, usage
 from ..services.provisional import match_key, provisional_map
 from ..services.mailer import email_status, send_test_email
 from ..services.sync import sync_categories
@@ -364,6 +365,19 @@ def list_scorers(session: Session = Depends(get_session)):
             lives[sid] = lives.get(sid, 0) + 1
     return [{**_scorer_out(s), "lives": lives.get(s.id, 0)}
             for s in session.scalars(select(Scorer).order_by(Scorer.name)).all()]
+
+
+# --- decoración de temporada ----------------------------------------------------------
+
+@protected.get("/season")
+def get_season(session: Session = Depends(get_session)):
+    return season.status(session)
+
+
+@protected.put("/season")
+def put_season(data: SeasonIn, session: Session = Depends(get_session)):
+    season.set_mode(session, data.mode)
+    return season.status(session)
 
 
 # --- directos -----------------------------------------------------------------------

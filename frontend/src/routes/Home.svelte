@@ -10,6 +10,10 @@
   import { fly } from '../lib/motion.js';
   import CategoryPicker from '../components/CategoryPicker.svelte';
   import { prefs, setPref, visibleCategories } from '../lib/prefs.js';
+  import Garland from '../components/season/Garland.svelte';
+  import PixelArt from '../components/season/PixelArt.svelte';
+  import { GREETING, season } from '../lib/season/season.js';
+  import { SPRITES } from '../lib/season/sprites.js';
 
   const home = resource('/api/home');
   const allCats = $derived($home.data?.categories || []);
@@ -30,13 +34,21 @@
 </script>
 
 <div class="page">
-  <header class="hero" in:fly={{ y: -10 }}>
-    <img src="/logo-256.webp" alt="Voleibol Ancares" width="56" height="56" />
+  <header class="hero" class:decorated={!!$season} in:fly={{ y: -10 }}>
+    <span class="logo">
+      <img src="/logo-256.webp" alt="Voleibol Ancares" width="56" height="56" />
+      {#if $season === 'christmas'}
+        <span class="hat"><PixelArt sprite={SPRITES.hat} scale={2} /></span>
+      {:else if $season === 'kings'}
+        <span class="crown"><PixelArt sprite={SPRITES.crown} scale={2} /></span>
+      {/if}
+    </span>
     <div class="titles">
-      <span class="hello">Familias de</span>
+      <span class="hello">{#if $season}<b class="greet">{GREETING[$season]}</b>{' '}{/if}Familias de</span>
       <h1>Voleibol Ancares</h1>
     </div>
   </header>
+  {#if $season}<div class="garland"><Garland mode={$season} /></div>{/if}
 
   <p class="updated muted">
     {#if $home.error && !$home.data}
@@ -126,6 +138,36 @@
   .hero img {
     border-radius: 50%;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  }
+  .logo {
+    position: relative;
+    flex: none;
+    display: block;
+  }
+  /* Gorro de Papá Noel o corona de Reyes sobre el escudo */
+  .hero.decorated {
+    padding-top: calc(var(--safe-top) + 18px);
+  }
+  .hat {
+    position: absolute;
+    left: -10px;
+    top: -16px;
+    rotate: -18deg;
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.2));
+  }
+  .crown {
+    position: absolute;
+    left: 11px;
+    top: -16px;
+    rotate: -8deg;
+    filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.7));
+  }
+  .greet {
+    color: var(--season-text);
+    font-weight: 850;
+  }
+  .garland {
+    margin: 2px -16px -6px;
   }
   .titles {
     flex: 1;

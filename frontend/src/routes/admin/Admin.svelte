@@ -10,6 +10,7 @@
   import LogsAdmin from './LogsAdmin.svelte';
   import SharedUpload from './SharedUpload.svelte';
   import ScorersAdmin from './ScorersAdmin.svelte';
+  import SeasonAdmin from './SeasonAdmin.svelte';
   import TeamsAdmin from './TeamsAdmin.svelte';
   import UsageAdmin from './UsageAdmin.svelte';
 
@@ -53,6 +54,7 @@
     { id: 'feedback', label: 'Feedback', icon: 'inbox' },
     { id: 'uso', label: 'Uso', icon: 'install' },
     { id: 'registro', label: 'Registro', icon: 'list' },
+    { id: 'ajustes', label: 'Ajustes', icon: 'star' },
   ];
 </script>
 
@@ -102,6 +104,8 @@
           <UsageAdmin />
         {:else if tab === 'feedback'}
           <FeedbackAdmin />
+        {:else if tab === 'ajustes'}
+          <SeasonAdmin />
         {:else}
           <LogsAdmin />
         {/if}

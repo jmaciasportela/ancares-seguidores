@@ -103,6 +103,20 @@
   --shadow: none;
 }
 
+/* Decoración de temporada (la activa el admin para todos): rojo en Navidad, dorado en Reyes */
+:root[data-season='christmas'] { --season-text: #c8283a; --season-glow: rgba(226, 58, 69, 0.14); }
+:root[data-season='kings'] { --season-text: #9a6a00; --season-glow: rgba(110, 80, 210, 0.13); }
+@media (prefers-color-scheme: dark) {
+  :root[data-season='christmas']:not([data-theme='light']) { --season-text: #ff7b86; --season-glow: rgba(226, 58, 69, 0.22); }
+  :root[data-season='kings']:not([data-theme='light']) { --season-text: #f7c948; --season-glow: rgba(120, 90, 230, 0.25); }
+}
+:root[data-theme='dark'][data-season='christmas'] { --season-text: #ff7b86; --season-glow: rgba(226, 58, 69, 0.22); }
+:root[data-theme='dark'][data-season='kings'] { --season-text: #f7c948; --season-glow: rgba(120, 90, 230, 0.25); }
+:root[data-season] body {
+  background: radial-gradient(140% 420px at 50% 0%, var(--season-glow), transparent) no-repeat, var(--bg);
+}
+:root[data-season] .section-title { color: var(--season-text); }
+
 * { box-sizing: border-box; }
 
 html, body {

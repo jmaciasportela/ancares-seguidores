@@ -121,6 +121,20 @@ Todo se guarda en `localStorage` (`ancares:prefs`): no hay cuentas ni registros 
 
 Además, los botones tienen una zona táctil de al menos 48 px (clase `.hit` o `.btn` en `app.css`: una capa invisible que sobresale sin agrandar lo que se ve), y el cambio entre pantallas usa View Transitions (Chrome 111+, Safari 18+) salvo con «reducir movimiento». Los colores que cambian con el tema son variables de `app.css` (`--brand-text`, `--warn-text`, `--info-text`…): no hace falta `@media (prefers-color-scheme)` en los componentes.
 
+## Navidad y Reyes
+
+En **Administración → Ajustes** se activa para todo el mundo la decoración de temporada:
+
+- **Activada:** Navidad hasta el 25 de diciembre (desde noviembre) y Reyes del 26 de diciembre al 6 de enero, en hora de Madrid. El 7 de enero se apaga sola.
+- **Solo Navidad / Solo Reyes:** fuerza una de las dos sea la fecha que sea (para probarla).
+
+Qué se ve (todo en pixel art, `frontend/src/lib/season/sprites.js`):
+
+- **Navidad:** nieve en píxeles, guirnalda de luces que parpadean, gorro de Papá Noel en el escudo, «¡Feliz Navidad!» y tonos rojos. Cada 35-65 s Papá Noel cruza el cielo con su trineo y dos renos; si lo tocas dice «¡Jo, jo, jo!» y suelta un regalo.
+- **Reyes:** nieve más suave, guirnalda de estrellitas, corona en el escudo, «¡Felices Reyes!» y tonos dorados. Cada 45-80 s los tres Reyes cruzan por abajo en camello siguiendo la estrella; si tocas a uno, dice su nombre.
+
+No sale en el Marcador, el visor en directo ni la administración. Con «reducir movimiento» solo queda la decoración quieta. La nieve es un único canvas que se para con la app en segundo plano. Los sprites se dibujan por capas con `draw()` (cada letra, un color de su paleta) y los tests comprueban que todas las filas miden lo mismo y que no falta ningún color.
+
 ## Compartir imagen
 
 Los botones de compartir (resultados, tarjeta del próximo partido y resumen del marcador) abren un panel con la imagen generada en el propio móvil (Canvas 2D, sin servidor).

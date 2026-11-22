@@ -163,3 +163,7 @@ class LiveIn(BaseModel):
 
 class LiveClaimIn(BaseModel):
     takeover: bool = False
+
+
+class SeasonIn(BaseModel):
+    mode: Literal["off", "auto", "christmas", "kings"]

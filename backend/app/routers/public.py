@@ -13,7 +13,7 @@ from ..services.logos import logo_map
 from ..services.provisional import provisional_map
 from ..auth import RateLimiter
 from ..schemas import CheerIn, PingIn
-from ..services import cheers, live, stats, usage
+from ..services import cheers, live, season, stats, usage
 from ..services.provisional import match_key, prov_key
 from ..services.importer import is_ours
 from ..services.weather import forecast_for
@@ -63,6 +63,7 @@ def home(request: Request, session: Session = Depends(get_session)):
         "categories": [category_summary(c, ctx) for c in cats],
         "updated_at": iso(updated),  # últimas novedades reales
         "checked_at": iso(checked),  # última comprobación
+        "season": season.current(season.get_mode(session)),  # decoración de Navidad o Reyes (o None)
     })
 
 

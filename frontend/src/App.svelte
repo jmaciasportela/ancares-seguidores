@@ -3,6 +3,7 @@
   import BottomNav from './components/BottomNav.svelte';
   import ShareSheet from './components/ShareSheet.svelte';
   import Celebration from './components/Celebration.svelte';
+  import Seasonal from './components/season/Seasonal.svelte';
   import Toasts from './components/Toasts.svelte';
   import { resource } from './lib/api.js';
   import { fade, reduced } from './lib/motion.js';
@@ -72,6 +73,7 @@
 <Toasts />
 <ShareSheet />
 <Celebration />
+<Seasonal page={view.page} />
 
 {#key pageKey}
   <!-- Con View Transitions el fundido lo hace el navegador -->

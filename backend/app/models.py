@@ -283,6 +283,16 @@ class ScheduleOverride(Base):
     venue: Mapped[Optional[str]] = mapped_column(String(200))  # None: el del Excel
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+class Setting(Base):
+    """Ajustes generales que cambia el admin (p. ej. la decoración de Navidad)."""
+
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[Optional[dict]] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 def competition_order():
     """Ligas siempre antes que torneos; dentro de cada grupo, el orden del admin."""
     return (case((Category.kind == "tournament", 1), else_=0), Category.sort_order, Category.name)
