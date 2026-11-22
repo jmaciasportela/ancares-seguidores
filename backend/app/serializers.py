@@ -10,6 +10,7 @@ from .services.cheers import summary as cheer_summary
 from .services.stats import missing_from_table, points_system, updated_table
 from .services.live import live_id, summary as live_summary
 from .services.provisional import Key, match_key
+from .services.rounds import SHIFT, aware as _aware, round_dates, slot_round
 
 Logos = Dict[str, str]  # nombre normalizado -> URL del logo
 
@@ -52,11 +53,6 @@ def iso(dt: Optional[datetime]) -> Optional[str]:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.isoformat()
 
-
-def _aware(dt: Optional[datetime]) -> Optional[datetime]:
-    if dt is not None and dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt
 
 
 def standing_out(s: Standing, ctx: Ctx = EMPTY) -> dict:
@@ -124,18 +120,6 @@ def match_out(m: Match, ctx: Ctx = EMPTY) -> dict:
         # Cambio de orden de vueltas: «Jornada 11» si este partido pasa al hueco de esa jornada
         "swap_round": twin.round_name if twin else None,
     }
-
-
-SHIFT = timedelta(days=5)  # margen para decir que un partido no se juega con el resto de su jornada
-
-
-def round_dates(matches: List[Match]) -> Dict[int, datetime]:
-    """Fecha típica (mediana) de cada jornada, con los partidos de todos los equipos que ya tienen fecha."""
-    by_round: Dict[int, List[datetime]] = {}
-    for m in matches:
-        if not m.is_bye and m.away and m.starts_at:
-            by_round.setdefault(m.round_no, []).append(_aware(m.starts_at))
-    return {r: sorted(ds)[len(ds) // 2] for r, ds in by_round.items()}
 
 
 def swapped_with(m: Match, matches: List[Match], rounds: Dict[int, datetime]) -> Optional[Match]:
@@ -215,7 +199,9 @@ def upcoming(matches: List[Match], ctx: Ctx = EMPTY, limit: int = 2, now: Option
 
     live_now = [m for m in ours if on_air(m)]
     ours = [m for m in ours if m not in live_now]
-    played_round = max((m.round_no for m in ours if played(m)), default=0)
+    # Hasta qué jornada de calendario se ha jugado: un partido adelantado (la jornada 11
+    # jugada en octubre) cuenta en la jornada en la que se jugó, no en la suya
+    played_round = max((slot_round(m.starts_at, m.round_no, rounds) for m in ours if played(m)), default=0)
     timed: List[tuple] = []  # (fecha o fecha prevista, partido)
     unknown: List[Match] = []  # sin fecha y sin pista de cuándo
     for m in ours:
@@ -234,8 +220,9 @@ def upcoming(matches: List[Match], ctx: Ctx = EMPTY, limit: int = 2, now: Option
     timed.sort(key=lambda t: (t[0], t[1].round_no, t[1].order))
     unknown.sort(key=lambda m: (m.round_no, m.order))
     out: List[Match] = list(live_now)
-    for _, d in timed:
-        while unknown and unknown[0].round_no < d.round_no:
+    for when, d in timed:
+        # Los de jornadas sin fecha van antes de los de jornadas de calendario posteriores
+        while unknown and unknown[0].round_no < slot_round(when, d.round_no, rounds):
             out.append(unknown.pop(0))
         out.append(d)
     return (out + unknown)[:limit]
@@ -247,11 +234,17 @@ def next_match(matches: List[Match], ctx: Ctx = EMPTY, now: Optional[datetime] =
 
 
 def last_result(matches: List[Match], ctx: Ctx = EMPTY) -> Optional[Match]:
-    """Último partido de Ancares con resultado, oficial o provisional."""
-    played = [m for m in matches if m.is_ours and (m.home_sets is not None or ctx.provisional_for(m))]
+    """Último partido de Ancares con resultado, oficial o provisional.
+
+    El último que se ha jugado, por fecha: el número de jornada no vale, porque un
+    partido adelantado (la jornada 11 jugada en octubre) no es el último por ser el 11.
+    """
+    played = [m for m in matches if m.is_ours and not m.is_bye and (m.home_sets is not None or ctx.provisional_for(m))]
     if not played:
         return None
-    return max(played, key=lambda m: (m.round_no, _aware(m.starts_at) or datetime.min.replace(tzinfo=timezone.utc), m.order))
+    rounds = round_dates(matches)
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    return max(played, key=lambda m: (expected_at(m, matches, rounds) or oldest, m.round_no, m.order))
 
 
 def _updated(c: Category) -> Optional[List[dict]]:

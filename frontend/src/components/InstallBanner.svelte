@@ -29,7 +29,7 @@
       <span>Ábrela como una app más, sin pasar por el navegador.</span>
     </div>
     <button class="btn primary small" onclick={install}>Instalar</button>
-    <button class="close" onclick={close} aria-label="Ahora no"><Icon name="x" size={18} /></button>
+    <button class="close hit" onclick={close} aria-label="Ahora no"><Icon name="x" size={18} /></button>
   </div>
 {/if}
 
@@ -73,8 +73,8 @@
   }
   .close {
     color: var(--muted);
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     display: grid;
     place-items: center;
     flex: none;

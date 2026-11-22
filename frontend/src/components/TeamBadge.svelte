@@ -53,13 +53,7 @@
   .initials {
     font-weight: 800;
     letter-spacing: 0.02em;
-    color: hsl(var(--h) 45% 30%);
-    background: hsl(var(--h) 60% 90%);
-  }
-  @media (prefers-color-scheme: dark) {
-    .initials {
-      color: hsl(var(--h) 60% 82%);
-      background: hsl(var(--h) 30% 22%);
-    }
+    color: hsl(var(--h) var(--badge-fg));
+    background: hsl(var(--h) var(--badge-bg));
   }
 </style>

@@ -1,14 +1,28 @@
 <script>
   import Icon from '../components/Icon.svelte';
   import { onMount } from 'svelte';
-  import { api } from '../lib/api.js';
+  import { api, resource } from '../lib/api.js';
   import { joinScorer, leaveScorer, refreshScorer, scorer } from '../lib/scorer.js';
   import { go } from '../lib/router.js';
   import { fly, pop } from '../lib/motion.js';
   import { shareApp } from '../lib/share.js';
   import { toast } from '../lib/toast.js';
+  import CategoryPicker from '../components/CategoryPicker.svelte';
+  import { prefs, setPref, systemWantsContrast, visibleCategories } from '../lib/prefs.js';
 
   const version = __APP_VERSION__;
+
+  // --- apariencia y Mis categorías: solo en este móvil ---
+  const themes = [
+    { id: 'auto', label: 'Automático' },
+    { id: 'light', label: 'Claro' },
+    { id: 'dark', label: 'Oscuro' },
+  ];
+  const home = resource('/api/home');
+  const allCats = $derived($home.data?.categories || []);
+  const mine = $derived($prefs.cats ? visibleCategories(allCats, $prefs.cats) : []);
+  const highContrast = $derived($prefs.contrast === 'high' || ($prefs.contrast === 'auto' && systemWantsContrast()));
+  let picking = $state(false);
 
   const socials = [
     { name: 'Instagram', handle: '@voleibolancares', icon: 'instagram', href: 'https://www.instagram.com/voleibolancares/', cls: 'ig' },
@@ -145,6 +159,38 @@
     </form>
   {/if}
 
+  <h2 class="section-title">Apariencia</h2>
+  <div class="card prefs">
+    <div class="pref">
+      <span class="pref-label">Tema</span>
+      <div class="segmented" role="radiogroup" aria-label="Tema">
+        {#each themes as t (t.id)}
+          <button role="radio" aria-checked={$prefs.theme === t.id} class:on={$prefs.theme === t.id} onclick={() => setPref({ theme: t.id })}>
+            {t.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+    <label class="pref switch-row">
+      <span>
+        <b>Alto contraste</b>
+        <span class="muted">Textos y bordes más marcados: para el sol o un pabellón con mucha luz.</span>
+      </span>
+      <input type="checkbox" role="switch" checked={highContrast} onchange={(e) => setPref({ contrast: e.currentTarget.checked ? 'high' : 'normal' })} />
+    </label>
+    {#if allCats.length > 1}
+      <div class="pref switch-row">
+        <span>
+          <b>Mis categorías</b>
+          <span class="muted ellipsis">{mine.length ? mine.map((c) => c.name).join(' · ') : 'Todas'}</span>
+        </span>
+        <button class="btn small ghost" onclick={() => (picking = true)}>Cambiar</button>
+      </div>
+    {/if}
+    <p class="muted privacy">Se guarda solo en este móvil. No hay cuentas ni registros.</p>
+  </div>
+  <CategoryPicker open={picking} categories={allCats} onClose={() => (picking = false)} />
+
   <h2 class="section-title">Funciones extra</h2>
   <div class="card extra">
     {#if $scorer.scorer}
@@ -177,7 +223,7 @@
 
   <p class="footer muted">
     Hecho con 💚 por familias del club ·
-    <button class="version" onclick={tapVersion} aria-label="Versión {version}">v{version}</button>
+    <button class="version hit" onclick={tapVersion} aria-label="Versión {version}">v{version}</button>
     {#if $scorer.admin}· <a href="#/admin">Administración</a>{/if}
   </p>
 </div>
@@ -246,6 +292,98 @@
   .wide {
     width: 100%;
   }
+  .prefs {
+    display: grid;
+    gap: 4px;
+    padding: 6px 16px 12px;
+    text-align: left;
+  }
+  .pref {
+    display: grid;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .pref + .pref {
+    border-top: 1px solid var(--line);
+  }
+  .pref-label {
+    font-weight: 700;
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 4px;
+    gap: 4px;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  .segmented button {
+    min-height: 44px;
+    border-radius: 10px;
+    font-weight: 650;
+    font-size: 14.5px;
+    color: var(--muted);
+    transition: background 0.2s, color 0.2s;
+  }
+  .segmented button.on {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    outline: 1px solid var(--line);
+  }
+  .switch-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    cursor: pointer;
+  }
+  .switch-row > span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .switch-row .muted {
+    font-size: 13px;
+  }
+  /* Interruptor */
+  input[role='switch'] {
+    appearance: none;
+    width: 52px;
+    height: 32px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--line);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  input[role='switch']::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s var(--ease-out);
+  }
+  input[role='switch']:checked {
+    background: var(--brand);
+  }
+  input[role='switch']:checked::after {
+    transform: translateX(20px);
+  }
+  input[role='switch']:focus-visible {
+    outline: 3px solid var(--brand-soft);
+    outline-offset: 2px;
+  }
+  .privacy {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+  }
   .notice {
     display: flex;
     gap: 12px;
@@ -277,7 +415,8 @@
     margin-bottom: 16px;
   }
   .kinds button {
-    padding: 8px 12px;
+    min-height: 44px;
+    padding: 8px 14px;
     border-radius: 999px;
     border: 1px solid var(--line);
     font-size: 14px;

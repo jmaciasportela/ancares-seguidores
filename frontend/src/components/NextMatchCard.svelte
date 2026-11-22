@@ -69,14 +69,14 @@
       <span class="venue"><Icon name="pin" size={16} /> Pabellón por confirmar</span>
     {/if}
     {#if (today || mode) && match.live_id}
-      <button class="live-btn" class:on={mode === 'live'} onclick={() => go(`/directo/${match.live_id}`)}>
+      <button class="live-btn hit" class:on={mode === 'live'} onclick={() => go(`/directo/${match.live_id}`)}>
         <i aria-hidden="true"></i> {mode === 'final' ? 'Ver final' : 'Ver en directo'}
       </button>
-      <button class="icon-btn" onclick={() => go(`/marcador?pick=${match.id}`)} aria-label="Llevar el marcador" title="Llevar el marcador">
+      <button class="icon-btn hit" onclick={() => go(`/marcador?pick=${match.id}`)} aria-label="Llevar el marcador" title="Llevar el marcador">
         <Icon name="score" size={18} />
       </button>
     {/if}
-    <button class="share" onclick={() => openShare(dataFromMatch(match, category), matchText(category, match))} aria-label="Compartir partido">
+    <button class="share hit" onclick={() => openShare(dataFromMatch(match, category), matchText(category, match))} aria-label="Compartir partido">
       <Icon name="share" size={18} />
     </button>
   </footer>
@@ -207,6 +207,7 @@
   .venue {
     flex: 1;
     min-width: 0;
+    min-height: 44px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -235,8 +236,8 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    height: 40px;
-    padding: 0 14px;
+    height: 44px;
+    padding: 0 16px;
     border-radius: 999px;
     background: #fff;
     color: #0b1a10;
@@ -273,8 +274,8 @@
   .icon-btn,
   .share {
     flex: none;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     display: grid;
     place-items: center;

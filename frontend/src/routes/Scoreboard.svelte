@@ -453,7 +453,7 @@
 {:else if step === 'play'}
   <div class="play">
     <header class="bar">
-      <button class="icon-btn" onclick={() => go('/')} aria-label="Salir (el partido se guarda)"><Icon name="back" size={22} /></button>
+      <button class="icon-btn hit" onclick={() => go('/')} aria-label="Salir (el partido se guarda)"><Icon name="back" size={22} /></button>
       <div class="status">
         <b>
           Set {setNo}{#if liveLabel}<em class="onair" class:on={onAir}>{liveLabel}</em>{/if}
@@ -461,7 +461,7 @@
         </b>
         <span>{teamName('home')} {won.home} – {won.away} {teamName('away')}</span>
       </div>
-      <button class="icon-btn" onclick={() => (menuOpen = true)} aria-label="Opciones"><Icon name="more" size={22} /></button>
+      <button class="icon-btn hit" onclick={() => (menuOpen = true)} aria-label="Opciones"><Icon name="more" size={22} /></button>
     </header>
 
     <div class="pads">

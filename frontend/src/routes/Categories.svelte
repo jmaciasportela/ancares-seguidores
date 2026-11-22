@@ -126,13 +126,8 @@
     font-weight: 750;
   }
   .pos.tour {
-    background: rgba(49, 120, 198, 0.14);
-    color: #2563b0;
-  }
-  @media (prefers-color-scheme: dark) {
-    .pos.tour {
-      color: #7fb2ef;
-    }
+    background: var(--info-soft);
+    color: var(--info-text);
   }
   .info span {
     font-size: 13.5px;

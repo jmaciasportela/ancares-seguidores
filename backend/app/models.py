@@ -257,6 +257,9 @@ class LiveScore(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)  # último contacto del principal
     ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # Quién lo ha llevado, por orden: [{name, scorer_id, admin, from, to, how: start|relevo|retoma, stopped_by}]
+    leads: Mapped[Optional[list]] = mapped_column(JSON)
+    peak_viewers: Mapped[int] = mapped_column(Integer, default=0)  # máximo de personas viéndolo a la vez
 
 
 class ScheduleOverride(Base):

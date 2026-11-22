@@ -7,6 +7,14 @@
     <meta name="description" content="Clasificación, calendario y resultados de los equipos del CDF Voleibol Ancares. App no oficial hecha por familias del club." />
     <meta name="theme-color" content="#0b1a10" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Tema y contraste elegidos en Club → Apariencia (solo en este móvil), antes de pintar nada
+      try {
+        var p = JSON.parse(localStorage.getItem('ancares:prefs') || '{}');
+        if (p.theme === 'light' || p.theme === 'dark') document.documentElement.dataset.theme = p.theme;
+        if (p.contrast === 'high' || p.contrast === 'normal') document.documentElement.dataset.contrast = p.contrast;
+      } catch (e) {}
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

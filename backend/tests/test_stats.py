@@ -4,6 +4,7 @@ from sqlalchemy import select
 from conftest import CALENDAR_XLS, RANKING_XLS
 from app.db import SessionLocal
 from app.models import Match, Standing
+from app.parsers.common import norm
 from app.services.stats import Result, build_table, match_points
 
 OURS = "CDF Voleibol Ancares UVa"
@@ -121,3 +122,36 @@ def test_provisional_table(client, league):
                                           "result": "W", "score": "3-0", "provisional": True}
     # La evolución solo usa resultados oficiales
     assert [x["round_no"] for x in data["rounds"]] == [1, 2]
+
+
+def test_advanced_match_is_counted_when_it_was_played():
+    """La jornada 11 se adelanta a octubre: en la racha y en la evolución cuenta en octubre, no al final."""
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace as NS
+
+    from app.services.stats import evolution, ours_stats
+
+    day0 = datetime(2026, 10, 18, 10, tzinfo=timezone.utc)
+
+    def match(round_no, week, home, away, hs=None, as_=None):
+        sets = [[25, 20]] * 3 if hs == 3 else [[20, 25]] * 3
+        return NS(round_no=round_no, round_name=f"Jornada {round_no}", order=round_no, is_bye=False, home=home, away=away,
+                  starts_at=day0 + timedelta(weeks=week), home_sets=hs, away_sets=as_, partials=sets if hs is not None else None)
+
+    matches = [
+        match(1, 0, OURS, "A", 0, 3), match(1, 0, "B", "C", 3, 0),
+        match(11, 1, OURS, "B", 3, 0),  # adelantada a la semana de la jornada 2
+        match(2, 1, "A", "C", 3, 0), match(2, 1, "X", "Y"),
+        match(3, 3, OURS, "C", 0, 3), match(3, 3, "A", "B", 3, 0),
+        match(11, 20, "A", "C"), match(11, 20, "X", "Y"),
+    ]
+    teams = [OURS, "A", "B", "C"]
+    cat = NS(name="Cadete", points_system="2-1-0", matches=matches,
+             standings=[NS(team=t, position=i, points=0, played=0, is_ours=t == OURS) for i, t in enumerate(teams, 1)])
+    o = ours_stats(cat, norm(OURS), lambda m: None)
+    assert [x["round_name"] for x in o["streak"]] == ["Jornada 1", "Jornada 11", "Jornada 3"]
+    assert [x["result"] for x in o["streak"]] == ["L", "W", "L"]
+    evo = evolution(cat, norm(OURS))
+    assert [x["round_no"] for x in evo["rounds"]] == [1, 2, 3]
+    ours = next(t for t in evo["teams"] if t["is_ours"])
+    assert ours["points"] == [1, 3, 4]  # tras la jornada 2 ya suma la victoria de la 11

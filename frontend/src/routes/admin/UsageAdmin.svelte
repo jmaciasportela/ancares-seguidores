@@ -133,12 +133,6 @@
 
 <style>
   section {
-    --series: var(--brand-strong);
-  }
-  @media (prefers-color-scheme: dark) {
-    section {
-      --series: var(--brand);
-    }
   }
   .tiles {
     display: grid;

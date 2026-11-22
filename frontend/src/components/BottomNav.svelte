@@ -56,6 +56,7 @@
 
 <style>
   .nav {
+    view-transition-name: bottom-nav; /* no se mueve al cambiar de pantalla */
     position: fixed;
     left: 0;
     right: 0;
@@ -109,12 +110,7 @@
     transition: color 0.2s;
   }
   a.active {
-    color: var(--brand-strong);
-  }
-  @media (prefers-color-scheme: dark) {
-    a.active {
-      color: #7fe08f;
-    }
+    color: var(--brand-text);
   }
   a :global(svg) {
     transition: transform 0.35s var(--spring);

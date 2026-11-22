@@ -37,7 +37,7 @@
         </div>
       </div>
       {#if match.is_ours}
-        <button class="share" onclick={() => openShare(dataFromMatch(match, category), matchText(category, match))} aria-label="Compartir">
+        <button class="share hit" onclick={() => openShare(dataFromMatch(match, category), matchText(category, match))} aria-label="Compartir">
           <Icon name="share" size={17} />
         </button>
       {/if}
@@ -57,7 +57,7 @@
         {/if}
       {:else}
         {#if live}
-          <button class="pill live" class:on={live === 'live'} onclick={() => go(`/directo/${match.live.id}`)}>
+          <button class="pill live hit" class:on={live === 'live'} onclick={() => go(`/directo/${match.live.id}`)}>
             <i aria-hidden="true"></i> {live === 'live' ? 'En directo' : 'Final'} · {liveText(match.live)}
           </button>
         {/if}
@@ -66,7 +66,7 @@
         {#if match.schedule_override}<span class="club-note">Horario confirmado por el club</span>{/if}
         {#if match.swap_round}<span class="swap-note">Cambio de vueltas: se jugará en la fecha de la {match.swap_round.toLowerCase()}</span>{/if}
         {#if match.venue}
-          <a class="venue" href={mapsUrl(match.venue)} target="_blank" rel="noopener">
+          <a class="venue hit" href={mapsUrl(match.venue)} target="_blank" rel="noopener">
             <Icon name="pin" size={14} />
             <span>{match.venue}</span>
           </a>
@@ -208,13 +208,8 @@
     color: var(--brand-strong);
   }
   .pill.prov {
-    background: rgba(242, 165, 22, 0.16);
-    color: #a86a00;
-  }
-  @media (prefers-color-scheme: dark) {
-    .pill.prov {
-      color: #f5b94a;
-    }
+    background: var(--warn-soft);
+    color: var(--warn-text);
   }
   .pill.live {
     display: inline-flex;
@@ -249,13 +244,8 @@
     }
   }
   .pill.shift {
-    background: rgba(242, 165, 22, 0.16);
-    color: #a86a00;
-  }
-  @media (prefers-color-scheme: dark) {
-    .pill.shift {
-      color: #f5b94a;
-    }
+    background: var(--warn-soft);
+    color: var(--warn-text);
   }
   .swap-note {
     flex-basis: 100%;

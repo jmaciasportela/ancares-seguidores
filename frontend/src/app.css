@@ -13,6 +13,18 @@
   --muted: #5d6d62;
   --line: #e0e8e2;
   --shadow: 0 1px 2px rgba(16, 32, 20, 0.06), 0 6px 20px rgba(16, 32, 20, 0.07);
+  /* Textos de color y fondos suaves: cambian con el tema */
+  --brand-text: #1f7f30;
+  --brand-glow: rgba(49, 169, 67, 0.16);
+  --brand-wash: #eef8f0;
+  --warn-text: #a86a00;
+  --warn-soft: rgba(242, 165, 22, 0.16);
+  --info-text: #2563b0;
+  --info-soft: rgba(49, 120, 198, 0.14);
+  --series: var(--brand-strong);
+  --badge-fg: 45% 30%; /* saturación y luminosidad de las iniciales de los escudos */
+  --badge-bg: 60% 90%;
+  --ink-max: #000;
 
   --radius: 18px;
   --radius-sm: 12px;
@@ -28,8 +40,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Modo oscuro: el del sistema (salvo que se elija «Claro») o elegido a mano en Club → Apariencia */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #07110a;
     --surface: #0f1b13;
     --surface-2: #15241a;
@@ -38,8 +51,56 @@
     --line: #1e3125;
     --brand-soft: rgba(49, 169, 67, 0.18);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --brand-text: #7fe08f;
+    --brand-glow: rgba(49, 169, 67, 0.22);
+    --brand-wash: #15301d;
+    --warn-text: #f5b94a;
+    --info-text: #7fb2ef;
+    --series: var(--brand);
+    --badge-fg: 60% 82%;
+    --badge-bg: 30% 22%;
+    --ink-max: #fff;
     color-scheme: dark;
   }
+}
+:root[data-theme='dark'] {
+  --bg: #07110a;
+  --surface: #0f1b13;
+  --surface-2: #15241a;
+  --text: #e7f0e9;
+  --muted: #93a699;
+  --line: #1e3125;
+  --brand-soft: rgba(49, 169, 67, 0.18);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --brand-text: #7fe08f;
+  --brand-glow: rgba(49, 169, 67, 0.22);
+  --brand-wash: #15301d;
+  --warn-text: #f5b94a;
+  --info-text: #7fb2ef;
+  --series: var(--brand);
+  --badge-fg: 60% 82%;
+  --badge-bg: 30% 22%;
+  --ink-max: #fff;
+  color-scheme: dark;
+}
+
+/* Alto contraste (pabellón con mucha luz, sol, vista cansada): textos y bordes más
+   marcados, sin sombras. Lo pide el sistema o se activa en Club → Apariencia. */
+@media (prefers-contrast: more) {
+  :root:not([data-contrast='normal']) {
+    --text: var(--ink-max);
+    --muted: color-mix(in srgb, var(--ink-max) 80%, var(--bg));
+    --line: color-mix(in srgb, var(--ink-max) 45%, var(--bg));
+    --brand-text: color-mix(in srgb, var(--brand) 60%, var(--ink-max));
+    --shadow: none;
+  }
+}
+:root[data-contrast='high'] {
+  --text: var(--ink-max);
+  --muted: color-mix(in srgb, var(--ink-max) 80%, var(--bg));
+  --line: color-mix(in srgb, var(--ink-max) 45%, var(--bg));
+  --brand-text: color-mix(in srgb, var(--brand) 60%, var(--ink-max));
+  --shadow: none;
 }
 
 * { box-sizing: border-box; }
@@ -57,8 +118,7 @@ body { min-height: 100dvh; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
-a { color: var(--brand-strong); }
-@media (prefers-color-scheme: dark) { a { color: #6fd682; } }
+a { color: var(--brand-text); }
 img { max-width: 100%; }
 h1, h2, h3 { margin: 0; line-height: 1.15; }
 
@@ -96,15 +156,14 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   color: var(--muted);
   white-space: nowrap;
 }
-.chip.brand { background: var(--brand-soft); color: var(--brand-strong); }
-@media (prefers-color-scheme: dark) { .chip.brand { color: #7fe08f; } }
+.chip.brand { background: var(--brand-soft); color: var(--brand-text); }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 18px;
   border-radius: 999px;
   font-weight: 650;
@@ -117,7 +176,16 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .btn.primary { background: var(--brand); color: #fff; }
 .btn.ghost { background: transparent; border: 1px solid var(--line); }
 .btn.danger { background: rgba(229, 72, 77, 0.12); color: var(--danger); }
-.btn.small { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.btn.small { min-height: 40px; padding: 0 14px; font-size: 14px; }
+
+/* Zona táctil de al menos 48 px aunque lo que se ve sea más pequeño (se usa con una
+   mano y de pie en la grada): una capa invisible que sobresale lo que falte. */
+.btn, .hit { position: relative; }
+.btn::after, .hit::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 48px) / 2));
+}
 .btn[disabled] { opacity: 0.5; pointer-events: none; }
 
 .field { display: grid; gap: 6px; margin-bottom: 14px; }
@@ -147,6 +215,14 @@ textarea.input { min-height: 120px; resize: vertical; }
   animation: shimmer 1.3s infinite linear;
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Transiciones entre pantallas (View Transitions): la anterior se funde y la nueva
+   sube un poco; la barra inferior se queda quieta (ver BottomNav). */
+::view-transition-old(root) { animation: vt-out 0.16s ease-in both; }
+::view-transition-new(root) { animation: vt-in 0.28s var(--ease-out) both; }
+::view-transition-group(bottom-nav) { animation: none; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }

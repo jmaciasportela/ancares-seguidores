@@ -129,8 +129,10 @@
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
     return (soonest || pending[0])?.round_no ?? null;
   });
+  // Resultados del más reciente al más antiguo, por fecha: un partido adelantado
+  // (la jornada 11 jugada en octubre) no va el primero por ser el 11
   const played = $derived(
-    visible.filter((m) => m.played || m.provisional).sort((a, b) => b.round_no - a.round_no || (b.starts_at || '').localeCompare(a.starts_at || '')),
+    visible.filter((m) => m.played || m.provisional).sort((a, b) => (b.starts_at || '').localeCompare(a.starts_at || '') || b.round_no - a.round_no),
   );
 
   // Al abrir el calendario, saltar a la próxima jornada
@@ -147,7 +149,7 @@
 
 <div class="top">
   <div class="bar">
-    <button class="back" onclick={() => back('/categorias')} aria-label="Volver"><Icon name="back" size={24} /></button>
+    <button class="back hit" onclick={() => back('/categorias')} aria-label="Volver"><Icon name="back" size={24} /></button>
     <div class="name">
       <h1 class="ellipsis">{data?.name || 'Cargando…'}</h1>
       {#if data?.updated_at}<span class="muted">Actualizado {timeAgo(data.updated_at)}</span>{/if}
@@ -293,8 +295,8 @@
     gap: 8px;
   }
   .back {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -354,7 +356,7 @@
     flex: 1 0 auto;
     padding: 0 7px;
     white-space: nowrap;
-    min-height: 36px;
+    min-height: 44px;
     font-size: 13px;
     font-weight: 650;
     color: var(--muted);
@@ -378,20 +380,7 @@
   .prov-note {
     margin: -6px 2px 12px;
     font-size: 12.5px;
-    color: #a86a00;
-  }
-  @media (prefers-color-scheme: dark) {
-    .group {
-    font-size: 15px;
-    font-weight: 800;
-    margin: 18px 2px 8px;
-  }
-  .group:first-of-type {
-    margin-top: 0;
-  }
-  .prov-note {
-      color: #f5b94a;
-    }
+    color: var(--warn-text);
   }
   .upd-note {
     margin: 0 0 10px;
@@ -425,6 +414,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    min-height: 44px;
     margin: 2px 2px 14px;
     font-size: 14.5px;
     font-weight: 600;

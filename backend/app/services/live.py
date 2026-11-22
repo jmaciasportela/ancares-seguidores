@@ -28,7 +28,7 @@ LEAD_TIMEOUT = timedelta(minutes=10)  # sin señal del principal: otro puede tom
 OPENS_BEFORE = timedelta(hours=3)
 CLOSES_AFTER = timedelta(hours=6)
 SHOW_FOR = timedelta(hours=12)  # cuánto se ve el resumen en las tarjetas tras el último envío
-KEEP_FOR = timedelta(days=2)
+KEEP_FOR = timedelta(days=300)  # se guarda toda la temporada: la administración enseña quién retransmitió cada partido
 
 
 class LiveError(Exception):
@@ -124,10 +124,13 @@ def claim(session: Session, m: Match, scorer_id: Optional[int], name: str, admin
     if row is None:
         row = LiveScore(
             live_id=live_id_of(key), category_id=key[0], round_no=key[1], home_key=key[2], away_key=key[3],
-            scorer_id=scorer_id, lead_name=name, seq=0, started_at=now, updated_at=now,
+            scorer_id=scorer_id, lead_name=name, seq=0, started_at=now, updated_at=now, peak_viewers=0,
+            leads=[_lead(scorer_id, name, now, "start")],
         )
         session.add(row)
-    elif row.ended_at is None and not is_lead(row, scorer_id, admin):
+        _commit_claim(session)
+        return row
+    if row.ended_at is None and not is_lead(row, scorer_id, admin):
         stale = is_stale(row, now)
         if not (takeover and (stale or admin)):
             raise LiveError(409, {
@@ -139,14 +142,55 @@ def claim(session: Session, m: Match, scorer_id: Optional[int], name: str, admin
                 "seq": row.seq,
             })
     # Nuevo principal, el mismo desde otro móvil, retomar una emisión parada o tomar el relevo
+    row.leads = _next_leads(row, scorer_id, name, admin, now)
     row.scorer_id, row.lead_name = scorer_id, name
     row.ended_at, row.updated_at = None, now
+    _commit_claim(session)
+    return row
+
+
+def _commit_claim(session: Session) -> None:
     try:
         session.commit()
     except IntegrityError as exc:  # dos anotadores empezando a la vez: solo uno crea la fila
         session.rollback()
         raise LiveError(409, "Otra persona acaba de empezar a retransmitir este partido. Inténtalo de nuevo.") from exc
-    return row
+
+
+# --- historial de quién lo ha llevado ------------------------------------------------
+
+def _lead(scorer_id: Optional[int], name: str, when: datetime, how: str) -> dict:
+    return {"name": name, "scorer_id": scorer_id, "admin": scorer_id is None,
+            "from": _aware(when).isoformat(), "to": None, "how": how}
+
+
+def leads_of(row: LiveScore) -> list:
+    """Historial de anotadores (las retransmisiones anteriores a guardarlo solo saben quién la llevaba al final)."""
+    if row.leads:
+        return [dict(x) for x in row.leads]
+    return [_lead(row.scorer_id, row.lead_name, row.started_at, "start")]
+
+
+def _next_leads(row: LiveScore, scorer_id: Optional[int], name: str, admin: bool, now: datetime) -> list:
+    """Lista nueva (las columnas JSON solo se guardan si se reasignan)."""
+    leads = leads_of(row)
+    last = leads[-1]
+    same = last["scorer_id"] == scorer_id and last["admin"] == (scorer_id is None)
+    if same:  # el mismo desde otro móvil o retomando su emisión
+        last["to"] = None
+        last.pop("stopped_by", None)
+        return leads
+    if last["to"] is None:  # lo deja sin pararlo: el que entra toma el relevo
+        end = min(now, _aware(row.updated_at)) if is_stale(row, now) else now
+        last["to"] = max(end.isoformat(), last["from"])  # nunca antes de que empezara su tramo
+    leads.append(_lead(scorer_id, name, now, "relevo" if row.ended_at is None else "retoma"))
+    return leads
+
+
+def note_viewers(row: LiveScore, viewers: int) -> None:
+    """Apunta el máximo de personas viéndolo a la vez (se guarda con el siguiente commit)."""
+    if viewers > (row.peak_viewers or 0):
+        row.peak_viewers = viewers
 
 
 def push(session: Session, row: LiveScore, scorer_id: Optional[int], admin: bool, seq: int, state: dict,
@@ -168,6 +212,12 @@ def release(session: Session, row: LiveScore, scorer_id: Optional[int], admin: b
     if not admin and not is_lead(row, scorer_id, admin):
         raise LiveError(409, "Solo quien retransmite puede pararlo")
     row.ended_at = utcnow()
+    leads = leads_of(row)
+    if leads[-1]["to"] is None:
+        leads[-1]["to"] = _aware(row.ended_at).isoformat()
+        if not is_lead(row, scorer_id, admin):
+            leads[-1]["stopped_by"] = "admin"
+    row.leads = leads
     session.commit()
 
 
@@ -234,6 +284,7 @@ class Hub:
         self.rooms: Dict[str, Dict[WebSocket, str]] = defaultdict(dict)  # live_id -> {socket: ip}
         self.ips: Dict[str, int] = defaultdict(int)
         self.seen: Dict[str, datetime] = {}  # última señal del principal por partido
+        self.peak: Dict[str, int] = {}  # máximo de visores a la vez (se guarda en la base de datos al emitir)
         self._pending: Dict[str, asyncio.Task] = {}
 
     def total(self) -> int:
@@ -245,6 +296,7 @@ class Hub:
     def join(self, lid: str, ws: WebSocket, ip: str) -> None:
         self.rooms[lid][ws] = ip
         self.ips[ip] += 1
+        self.peak[lid] = max(self.peak.get(lid, 0), len(self.rooms[lid]))
         self._announce(lid)
 
     def leave(self, lid: str, ws: WebSocket) -> None:

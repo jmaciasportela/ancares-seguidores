@@ -6,7 +6,7 @@
   import Toasts from './components/Toasts.svelte';
   import { resource } from './lib/api.js';
   import { fade, reduced } from './lib/motion.js';
-  import { route } from './lib/router.js';
+  import { route, viewTransitions } from './lib/router.js';
   import Categories from './routes/Categories.svelte';
   import Category from './routes/Category.svelte';
   import Club from './routes/Club.svelte';
@@ -74,7 +74,8 @@
 <Celebration />
 
 {#key pageKey}
-  <main in:fade={{ duration: 200 }}>
+  <!-- Con View Transitions el fundido lo hace el navegador -->
+  <main in:fade={{ duration: viewTransitions ? 0 : 200 }}>
     {#if view.page === 'home'}
       <Home />
     {:else if view.page === 'categories'}

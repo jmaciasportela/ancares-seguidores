@@ -159,7 +159,7 @@
     color: var(--danger);
   }
   .st.needs_category {
-    color: #b07400;
+    color: var(--warn-text);
   }
   .small {
     font-size: 13px;

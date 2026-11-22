@@ -250,7 +250,7 @@
   }
   .tag.warn {
     background: rgba(242, 165, 22, 0.16);
-    color: #a86a00;
+    color: var(--warn-text);
   }
   .twin {
     margin: 0;

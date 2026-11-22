@@ -21,7 +21,7 @@ def state(*sets, status="playing", serve="home"):
 @pytest.fixture()
 def league(client, ranking_bytes, calendar_bytes):
     """Categoría real con Ancares – VCV Castilla empezado hace 20 min. Devuelve su live_id."""
-    hub.rooms.clear(), hub.ips.clear(), hub.seen.clear(), hub._pending.clear()
+    hub.rooms.clear(), hub.ips.clear(), hub.seen.clear(), hub._pending.clear(), hub.peak.clear()
     hub.announce_delay, hub.max_per_ip = 0, 10
     client.post("/api/admin/login", json={"password": "secreto"})
     cat = client.post("/api/admin/categories", json={"name": "Infantil", "score_format": FMT}).json()
@@ -241,7 +241,9 @@ def test_purge_old(client, league):
     client.post(f"/api/live/{lid}/claim", json={})
     with SessionLocal() as s:
         assert live.purge_old(s) == 0
-        assert live.purge_old(s, now=datetime.now(timezone.utc) + timedelta(days=3)) == 1
+        # Se guarda toda la temporada (la administración enseña quién retransmitió cada partido)
+        assert live.purge_old(s, now=datetime.now(timezone.utc) + timedelta(days=30)) == 0
+        assert live.purge_old(s, now=datetime.now(timezone.utc) + timedelta(days=301)) == 1
 
 
 def test_viewers_know_when_broadcast_is_ready(client, league):
@@ -298,3 +300,46 @@ def test_scoring_list_says_when_live_opens(client, league):
     as_scorer("admin")
     item = next(i for i in client.get("/api/scoring/matches").json() if i["live_id"] == lid)
     assert item["live_window"]["open"] is True
+
+
+def test_admin_sees_who_broadcast_each_match(client, league):
+    """Administración → Anotadores: quién empezó, los relevos, quién lo paró y cuánta gente lo vio."""
+    lid = league
+    as_scorer = scorers(client, "Ana", "Luis")
+    as_scorer("Ana")
+    client.post(f"/api/live/{lid}/claim", json={})
+    with client.websocket_connect(f"/api/live/{lid}/ws"), client.websocket_connect(f"/api/live/{lid}/ws"):
+        client.post(f"/api/live/{lid}", json={"seq": 1, "state": state((25, 20, True), (3, 1, False))})
+    client.post(f"/api/live/{lid}/claim", json={})  # Ana desde otro móvil: no es un relevo
+
+    # Ana se queda sin batería y Luis toma el relevo; luego el admin lo para
+    with SessionLocal() as s:
+        s.scalars(select(LiveScore)).first().updated_at = datetime.now(timezone.utc) - timedelta(minutes=11)
+        s.commit()
+    as_scorer("Luis")
+    assert client.post(f"/api/live/{lid}/claim", json={"takeover": True}).status_code == 200
+    client.post(f"/api/live/{lid}", json={"seq": 2, "state": state((25, 20, True), (8, 4, False))})
+    as_scorer("admin")
+    assert client.delete(f"/api/live/{lid}").status_code == 200
+
+    items = client.get("/api/admin/live").json()
+    assert len(items) == 1
+    item = items[0]
+    assert item["away"] == "VCV Castilla" and item["on"] is False and item["peak_viewers"] == 2
+    assert item["score"] == {"sets": [1, 0], "partials": [[25, 20], [8, 4]], "status": "playing"}
+    leads = item["leads"]
+    assert [(x["name"], x["how"]) for x in leads] == [("Ana", "start"), ("Luis", "relevo")]
+    assert leads[0]["to"] and leads[0]["to"] <= leads[1]["from"]  # Ana: hasta su última señal
+    assert leads[1]["to"] and leads[1]["stopped_by"] == "admin"
+    counts = {x["name"]: x["lives"] for x in client.get("/api/admin/scorers").json()}
+    assert counts == {"Ana": 1, "Luis": 1}
+
+    # Si alguien lo retoma después de pararlo, queda como «retoma»
+    as_scorer("Ana")
+    assert client.post(f"/api/live/{lid}/claim", json={}).status_code == 200
+    as_scorer("admin")
+    leads = client.get("/api/admin/live").json()[0]["leads"]
+    assert [(x["name"], x["how"]) for x in leads][-1] == ("Ana", "retoma") and leads[-1]["to"] is None
+    # El público no puede ver esta lista
+    client.cookies.clear()
+    assert client.get("/api/admin/live").status_code == 401

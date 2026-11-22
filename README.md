@@ -109,6 +109,18 @@ Como los pabellones no traen coordenadas, la ubicación es aproximada por ciudad
 
 La tarjeta indica siempre para qué ciudad es la previsión. Los pabellones habituales sin ciudad en el nombre se añaden en `VENUE_HINTS` (`backend/app/services/weather.py`).
 
+## Apariencia y «Mis categorías»
+
+En **Club → Apariencia** cada familia elige, solo para su móvil:
+
+- **Tema:** automático (el del sistema), claro u oscuro. Se aplica antes de pintar la página, así que no parpadea.
+- **Alto contraste:** textos y bordes más marcados y sin sombras, pensado para el sol o un pabellón con mucha luz. Si el sistema pide más contraste, se activa solo.
+- **Mis categorías:** qué categorías se ven en Inicio (y de cuáles salta la celebración). En Inicio aparece una vez la sugerencia «¿Sigues solo a algunos equipos?».
+
+Todo se guarda en `localStorage` (`ancares:prefs`): no hay cuentas ni registros y no se envía nada al servidor.
+
+Además, los botones tienen una zona táctil de al menos 48 px (clase `.hit` o `.btn` en `app.css`: una capa invisible que sobresale sin agrandar lo que se ve), y el cambio entre pantallas usa View Transitions (Chrome 111+, Safari 18+) salvo con «reducir movimiento». Los colores que cambian con el tema son variables de `app.css` (`--brand-text`, `--warn-text`, `--info-text`…): no hace falta `@media (prefers-color-scheme)` en los componentes.
+
 ## Compartir imagen
 
 Los botones de compartir (resultados, tarjeta del próximo partido y resumen del marcador) abren un panel con la imagen generada en el propio móvil (Canvas 2D, sin servidor).
@@ -185,6 +197,7 @@ El partido en curso se guarda en el móvil, así que no se pierde si se cierra l
 Cuando un anotador (o el admin) empieza a llevar un partido de liga, se **emite en directo**: cada punto llega al momento a quien lo esté viendo.
 - **Una sola persona emite:** el *anotador principal*, que es el primero que empieza. Si otro anotador intenta llevar el mismo partido, la app le dice quién lo está retransmitiendo y le deja verlo en directo o llevar su marcador sin emitir.
 - **Relevo:** si el principal deja de dar señal 10 minutos (sin batería, sin cobertura...), otro anotador puede **tomar el relevo** y sigue desde el tanteo emitido. El admin puede hacerlo siempre. Desde el menú del marcador se puede *Dejar de emitir* o *Compartir el directo*.
+- **Quién lo ha retransmitido:** en Administración → Anotadores, la sección *Directos* lista los directos de la temporada: el partido, cómo quedó, quién empezó, los relevos con sus horas (y si alguien dejó de dar señal o lo paró el admin) y el máximo de personas que lo vieron a la vez. Cada anotador muestra cuántos directos ha llevado. Se guardan unos 300 días.
 - **Para las familias:** en las tarjetas de los partidos de hoy aparece **Ver en directo**. El visor (`#/directo/{id}`, se puede compartir por WhatsApp) muestra los puntos con un destello en cada tanto, los avisos de punto de set, fin de set, cambio de campo y final, cuánta gente lo está viendo y los ánimos. Si aún no ha empezado, espera y se pone en marcha solo. En cuanto el anotador pulsa «Empezar», el visor pasa a «Retransmisión lista» y enseña el 0-0 con el aviso «Todo listo: esperando el primer punto».
 - **Portada y calendario:** mientras se emite, la tarjeta muestra el tanteo con «EN DIRECTO» y el calendario una pastilla que lleva al visor.
 - **Cómo funciona:** el anotador manda el estado completo del marcador en cada cambio (un reintento con mala cobertura no descuadra nada) y un latido cada minuto. Los visores lo reciben por WebSocket; si no conecta, consultan cada 5 s. El estado se guarda en la base de datos, así que un reinicio no lo pierde, y se borra a los 2 días.
@@ -200,7 +213,7 @@ A veces un partido se juega otro día, a otra hora o en otro pabellón que los d
 - **Pabellón:** se puede cambiar solo la fecha y la hora, solo el pabellón o todo. El pabellón vacío significa el del Excel.
 - **Volver atrás:** «Volver al del Excel» deshace el cambio.
 - **Para las familias:** se muestra «Horario confirmado por el club». Todo lo que depende de la hora usa el horario del admin: próximo partido, día de partido, ánimos, directo y tiempo.
-- **Partidos adelantados o aplazados:** si la federación cambia el orden de las vueltas (por ejemplo, el Ancares – AULE de la jornada 11 se juega en octubre y el AULE – Ancares de la jornada 2 queda sin fecha), no hace falta tocar nada. La app lo rotula como «Jornada 11 · adelantada» comparando con la fecha del resto de su jornada. La ida pasa al hueco de la vuelta: se marca como «aplazada», se espera en la fecha de la jornada 11 y el calendario lo explica («Cambio de vueltas: se jugará en la fecha de la jornada 11»). Así, después del partido adelantado, el siguiente es la jornada 3. Los demás partidos sin fecha se esperan para cuando se juega el resto de su jornada; si esa fecha pasa, quedan «aplazados» hasta que la federación les ponga fecha.
+- **Partidos adelantados o aplazados:** si la federación cambia el orden de las vueltas (por ejemplo, el Ancares – AULE de la jornada 11 se juega en octubre y el AULE – Ancares de la jornada 2 queda sin fecha), no hace falta tocar nada. La app lo rotula como «Jornada 11 · adelantada» comparando con la fecha del resto de su jornada. La ida pasa al hueco de la vuelta: se marca como «aplazada», se espera en la fecha de la jornada 11 y el calendario lo explica («Cambio de vueltas: se jugará en la fecha de la jornada 11»). Así, después del partido adelantado, el siguiente es la jornada 3. Los demás partidos sin fecha se esperan para cuando se juega el resto de su jornada; si esa fecha pasa, quedan «aplazados» hasta que la federación les ponga fecha. Todo lo que mira hacia atrás va por la fecha en que se jugó, no por el número de jornada: el «Último resultado» de la portada, la pestaña Resultados y la racha son el último partido jugado (no la jornada 11 de octubre), y en la evolución de la clasificación el partido adelantado suma en la jornada en la que se jugó.
 - **Ayuda en el editor:** al cambiar un horario, se ve el partido de vuelta contra el mismo rival y la app avisa si se elige el mismo día. Las fechas fuera de temporada se rechazan.
 - **El local no se cambia a mano:** el resultado oficial llega con el local y el visitante de la federación, y cambiarlos rompería esa relación. Cuando cambian las vueltas, el partido que se juega ya figura con su local en la otra jornada.
 

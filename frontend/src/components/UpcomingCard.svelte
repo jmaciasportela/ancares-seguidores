@@ -41,7 +41,7 @@
 
   <footer>
     {#if match.venue}
-      <a class="venue" href={today ? directionsUrl(match.venue) : mapsUrl(match.venue)} target="_blank" rel="noopener">
+      <a class="venue hit" href={today ? directionsUrl(match.venue) : mapsUrl(match.venue)} target="_blank" rel="noopener">
         <Icon name="pin" size={14} />
         <span class="ellipsis">{match.venue}</span>
       </a>
@@ -50,7 +50,7 @@
     {/if}
     {#if !mode}<WeatherChip {match} compact />{/if}
     {#if (today || mode) && match.live_id}
-      <button class="live-pill" class:on={mode === 'live'} onclick={() => go(`/directo/${match.live_id}`)}>
+      <button class="live-pill hit" class:on={mode === 'live'} onclick={() => go(`/directo/${match.live_id}`)}>
         <i aria-hidden="true"></i> Directo
       </button>
     {/if}
@@ -66,8 +66,8 @@
     border-radius: var(--radius);
     border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line));
     background:
-      radial-gradient(120% 100% at 100% 0%, rgba(49, 169, 67, 0.16), transparent 60%),
-      linear-gradient(160deg, #eef8f0, var(--surface) 70%);
+      radial-gradient(120% 100% at 100% 0%, var(--brand-glow), transparent 60%),
+      linear-gradient(160deg, var(--brand-wash), var(--surface) 70%);
     box-shadow: var(--shadow);
     display: grid;
     gap: 10px;
@@ -81,13 +81,6 @@
     bottom: 0;
     width: 5px;
     background: linear-gradient(180deg, #3bbf50, #1f7f30);
-  }
-  @media (prefers-color-scheme: dark) {
-    .upcoming {
-      background:
-        radial-gradient(120% 100% at 100% 0%, rgba(49, 169, 67, 0.22), transparent 60%),
-        linear-gradient(160deg, #15301d, var(--surface) 70%);
-    }
   }
   /* Partido de hoy: borde que brilla con un pulso */
   .today {
@@ -117,12 +110,7 @@
     text-transform: uppercase;
   }
   .label {
-    color: var(--brand-strong);
-  }
-  @media (prefers-color-scheme: dark) {
-    .label {
-      color: #7fe08f;
-    }
+    color: var(--brand-text);
   }
   .round {
     color: var(--muted);
@@ -172,13 +160,8 @@
     font-size: 24px;
     font-weight: 850;
     font-variant-numeric: tabular-nums;
-    color: var(--brand-strong);
+    color: var(--brand-text);
     line-height: 1.1;
-  }
-  @media (prefers-color-scheme: dark) {
-    .time {
-      color: #7fe08f;
-    }
   }
   .time.vs {
     color: var(--muted);

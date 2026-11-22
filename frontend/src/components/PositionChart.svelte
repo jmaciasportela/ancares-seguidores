@@ -126,14 +126,8 @@
 
 <style>
   .chart {
-    --series: var(--brand-strong);
     display: grid;
     gap: 6px;
-  }
-  @media (prefers-color-scheme: dark) {
-    .chart {
-      --series: var(--brand);
-    }
   }
   .legend {
     display: flex;

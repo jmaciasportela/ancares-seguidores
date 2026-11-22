@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import TeamBadge from './TeamBadge.svelte';
   import { resource } from '../lib/api.js';
+  import { prefs, visibleCategories } from '../lib/prefs.js';
   import { isOursName, ourOutcome, partialsText, scoreOf, shortTeam } from '../lib/format.js';
   import { fade, pop, reduced } from '../lib/motion.js';
   import { route } from '../lib/router.js';
@@ -24,7 +25,8 @@
   // Resultados recientes de Ancares que este móvil aún no ha celebrado
   const pending = $derived.by(() => {
     const out = [];
-    for (const cat of $home.data?.categories || []) {
+    // Solo las categorías que sigue esta familia (Mis categorías)
+    for (const cat of visibleCategories($home.data?.categories || [], $prefs.cats)) {
       const m = cat.last_result;
       if (!m) continue; // categoría sin resultados todavía
       const s = scoreOf(m);

@@ -58,6 +58,7 @@ async def push(live_id: str, data: LiveIn, request: Request, who: Publisher = De
     push_limiter.check(request)
     row = _row_or_409(session, live_id)
     scorer_id, admin = _who(who)
+    live.note_viewers(row, hub.peak.get(live_id, 0))
     try:
         changed = live.push(session, row, scorer_id, admin, data.seq, data.state.model_dump(mode="json"))
     except LiveError as err:
@@ -72,6 +73,7 @@ async def push(live_id: str, data: LiveIn, request: Request, who: Publisher = De
 async def stop(live_id: str, who: Publisher = Depends(require_publisher), session: Session = Depends(get_session)):
     row = _row_or_409(session, live_id)
     scorer_id, admin = _who(who)
+    live.note_viewers(row, hub.peak.get(live_id, 0))
     try:
         live.release(session, row, scorer_id, admin)
     except LiveError as err:

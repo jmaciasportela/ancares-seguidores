@@ -18,7 +18,7 @@ from ..auth import (
     set_session,
 )
 from ..db import get_session
-from ..models import Category, Feedback, Match, ProvisionalResult, Scorer, Standing, SyncLog, Team, competition_order, utcnow
+from ..models import Category, Feedback, LiveScore, Match, ProvisionalResult, Scorer, Standing, SyncLog, Team, competition_order, utcnow
 from ..parsers.common import ParseError, norm
 from ..schemas import (
     BulkIn, CategoryIn, FeedbackPatch, LoginIn, LogoSearchIn, LogoUrlIn, MatchIn, ParseIn, ScheduleIn, ScorerIn, SyncIn,
@@ -36,7 +36,7 @@ from ..services.logos import (
     sync_teams_from_standings,
 )
 from ..services.logos_fvcl import search_category_logos
-from ..services import schedule, tournament, usage
+from ..services import live, schedule, tournament, usage
 from ..services.provisional import match_key, provisional_map
 from ..services.mailer import email_status, send_test_email
 from ..services.sync import sync_categories
@@ -357,7 +357,64 @@ def _get_scorer(session: Session, scorer_id: int) -> Scorer:
 
 @protected.get("/scorers")
 def list_scorers(session: Session = Depends(get_session)):
-    return [_scorer_out(s) for s in session.scalars(select(Scorer).order_by(Scorer.name)).all()]
+    # Cuántos directos ha llevado cada uno (aunque sea un rato, por un relevo)
+    lives: dict = {}
+    for row in session.scalars(select(LiveScore)).all():
+        for sid in {x["scorer_id"] for x in live.leads_of(row) if x["scorer_id"]}:
+            lives[sid] = lives.get(sid, 0) + 1
+    return [{**_scorer_out(s), "lives": lives.get(s.id, 0)}
+            for s in session.scalars(select(Scorer).order_by(Scorer.name)).all()]
+
+
+# --- directos -----------------------------------------------------------------------
+
+def _live_score(state: Optional[dict]) -> Optional[dict]:
+    """Sets ganados y parciales del último estado emitido."""
+    sets = (state or {}).get("sets") or []
+    if not any(h or a for h, a, _ in sets):
+        return None
+    done = [(h, a) for h, a, d in sets if d]
+    return {
+        "sets": [sum(h > a for h, a in done), sum(a > h for h, a in done)],
+        "partials": [[h, a] for h, a, _ in sets],
+        "status": state.get("status"),
+    }
+
+
+@protected.get("/live")
+def list_live(session: Session = Depends(get_session)):
+    """Retransmisiones en directo de la temporada: partido, quién lo ha llevado y cuánta gente lo vio."""
+    rows = session.scalars(select(LiveScore).order_by(LiveScore.started_at.desc()).limit(200)).all()
+    cats = {c.id: c for c in session.scalars(select(Category)).all()}
+    matches = {}
+    for cid in {r.category_id for r in rows}:
+        for m in session.scalars(select(Match).where(Match.category_id == cid)).all():
+            matches[match_key(m)] = m
+    out = []
+    for r in rows:
+        m = matches.get((r.category_id, r.round_no, r.home_key, r.away_key))
+        leads = live.leads_of(r)
+        if leads[-1]["to"] is None and not live.is_ready(r):  # se fue sin pararlo: hasta su última señal
+            leads[-1]["to"] = max(iso(r.updated_at), leads[-1]["from"])
+            leads[-1]["silent"] = True
+        cat = cats.get(r.category_id)
+        out.append({
+            "live_id": r.live_id,
+            "category": cat.name if cat else None,
+            "round_name": m.round_name if m else f"Jornada {r.round_no}",
+            "home": m.home if m else r.home_key,
+            "away": m.away if m else r.away_key,
+            "starts_at": iso(m.starts_at) if m else None,
+            "official": [m.home_sets, m.away_sets] if m and m.home_sets is not None else None,
+            "started_at": iso(r.started_at),
+            "updated_at": iso(r.updated_at),
+            "on": live.is_ready(r),
+            "score": _live_score(r.state),
+            "leads": leads,
+            "viewers": live.hub.viewers(r.live_id),
+            "peak_viewers": max(r.peak_viewers or 0, live.hub.peak.get(r.live_id, 0)),
+        })
+    return out
 
 
 @protected.post("/scorers", status_code=201)

@@ -6,6 +6,7 @@
   import { fly, pop } from '../../lib/motion.js';
   import { shareText } from '../../lib/share.js';
   import { toast } from '../../lib/toast.js';
+  import LiveHistory from './LiveHistory.svelte';
 
   let scorers = $state([]);
   let provisional = $state([]);
@@ -126,7 +127,7 @@
         <span class="avatar"><Icon name="key" size={18} /></span>
         <div class="info">
           <b class="ellipsis">{s.name}</b>
-          <span class="muted small">{s.active ? 'Activo' : 'Revocado'} · último uso {timeAgo(s.last_used_at)}</span>
+          <span class="muted small">{s.active ? 'Activo' : 'Revocado'} · último uso {timeAgo(s.last_used_at)}{s.lives ? ` · ${s.lives} ${s.lives === 1 ? 'directo' : 'directos'}` : ''}</span>
         </div>
       </div>
       <div class="row">
@@ -143,6 +144,8 @@
     </article>
   {/each}
 </div>
+
+<LiveHistory />
 
 <h3 class="section-title">Resultados provisionales</h3>
 {#if !provisional.length && !loading}

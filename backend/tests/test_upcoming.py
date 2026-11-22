@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from app.serializers import Ctx, expected_at, round_dates, round_shift, swapped_with, upcoming
+from app.serializers import Ctx, expected_at, last_result, round_dates, round_shift, swapped_with, upcoming
+from app.services.rounds import slot_round
 from app.services.live import live_id_of
 from app.services.provisional import match_key
 
@@ -96,3 +97,32 @@ def test_round_shift_postponed_with_date():
     season = [j3, other(3, 14), other(3, 14), m(4, 21), other(4, 21)]
     assert round_shift(j3, round_dates(season), NOW) == "aplazada"
     assert rounds(season) == [4, 3]
+
+
+def advanced_season():
+    """Como Cadete/Juvenil 26-27: la jornada 11 (en casa contra AULE) se jugó en octubre, con la 2."""
+    j1 = m(1, -35, sets=0)
+    j2 = m(2, 70, home="AULE", away="CDF Voleibol Ancares UVa")  # la vuelta pasa al hueco de la 11
+    j11 = m(11, -28, away="AULE", sets=3)
+    j3 = m(3, -14, sets=1)
+    j4 = m(4, -7, sets=3)
+    j5 = m(5, 7)
+    others = [other(1, -35), other(2, -28), other(2, -28), other(3, -14), other(4, -7), other(5, 7), other(11, 70)]
+    return [j1, j2, j3, j4, j5, j11, *others], j4, j11
+
+
+def test_last_result_is_the_last_played_not_the_highest_round():
+    season, j4, j11 = advanced_season()
+    assert last_result(season) is j4
+    # Con solo la 1 y la 11 jugadas, el último sí es el de la 11
+    early = [x for x in season if x.round_no in (1, 2, 11) or not x.is_ours]
+    assert last_result(early) is j11
+
+
+def test_advanced_match_counts_in_the_round_it_was_played():
+    season, _, j11 = advanced_season()
+    rd = round_dates(season)
+    assert slot_round(j11.starts_at, 11, rd) == 2 and slot_round(NOW, 4, rd) == 4
+    # Una jornada entera sin fecha (la 6) no desaparece por haberse jugado ya la 11
+    season += [m(6), m(7, 14), other(7, 14)]
+    assert rounds(season) == [5, 6, 7, 2]

@@ -8,9 +8,15 @@
   import { resource } from '../lib/api.js';
   import { timeAgo, todayMatches } from '../lib/format.js';
   import { fly } from '../lib/motion.js';
+  import CategoryPicker from '../components/CategoryPicker.svelte';
+  import { prefs, setPref, visibleCategories } from '../lib/prefs.js';
 
   const home = resource('/api/home');
-  const cats = $derived($home.data?.categories || []);
+  const allCats = $derived($home.data?.categories || []);
+  // Mis categorías: lo que esta familia ha elegido ver (se guarda solo en este móvil)
+  const cats = $derived(visibleCategories(allCats, $prefs.cats));
+  const filtered = $derived(cats.length < allCats.length);
+  let picking = $state(false);
 
   // Día de partido: partidos de Ancares de hoy (en hora de Madrid), del primero al último
   const today = $derived(todayMatches(cats));
@@ -44,6 +50,22 @@
 
   {#if today.length}
     <MatchDayBanner {today} />
+  {/if}
+
+  {#if filtered}
+    <div class="mine">
+      <span class="muted ellipsis">Viendo {cats.map((c) => c.name).join(' · ')}</span>
+      <button class="btn small ghost" onclick={() => (picking = true)}>Cambiar</button>
+    </div>
+  {:else if allCats.length > 1 && $prefs.catsHint}
+    <div class="card hint" in:fly={{ y: 10 }}>
+      <Icon name="list" size={22} />
+      <p><b>¿Sigues solo a algunos equipos?</b> Elige tus categorías y en Inicio verás solo esas.</p>
+      <div class="hint-actions">
+        <button class="btn small primary" onclick={() => (picking = true)}>Elegir</button>
+        <button class="btn small ghost" onclick={() => setPref({ catsHint: false })}>Ahora no</button>
+      </div>
+    </div>
   {/if}
 
   <InstallBanner />
@@ -86,7 +108,13 @@
       {/if}
     </section>
   {/each}
+
+  {#if allCats.length > 1 && !filtered && !$prefs.catsHint}
+    <button class="btn small ghost pick-more" onclick={() => (picking = true)}><Icon name="list" size={16} /> Elegir qué categorías ver</button>
+  {/if}
 </div>
+
+<CategoryPicker open={picking} categories={allCats} onClose={() => (picking = false)} />
 
 <style>
   .hero {
@@ -121,10 +149,46 @@
   .cat {
     margin-bottom: 28px;
   }
+  .mine {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: -4px 2px 14px;
+    font-size: 13.5px;
+  }
+  .mine span {
+    flex: 1;
+    min-width: 0;
+  }
+  .hint {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    align-items: start;
+    padding: 14px;
+    margin-bottom: 18px;
+    color: var(--brand-text);
+  }
+  .hint p {
+    margin: 0;
+    color: var(--text);
+    font-size: 14.5px;
+  }
+  .hint-actions {
+    grid-column: 2;
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .pick-more {
+    display: flex;
+    margin: 0 auto;
+  }
   .cat-head {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 44px;
     margin: 0 2px 10px;
     color: var(--text);
     text-decoration: none;
@@ -138,14 +202,8 @@
     color: var(--muted);
   }
   .chip.tour {
-    background: rgba(49, 120, 198, 0.14);
-    color: #2563b0;
-  }
-  @media (prefers-color-scheme: dark) {
-    .chip.tour,
-    .tour {
-      color: #7fb2ef;
-    }
+    background: var(--info-soft);
+    color: var(--info-text);
   }
   .last .section-title {
     display: block;

@@ -21,6 +21,7 @@ from typing import Callable, Dict, Iterable, List, Optional
 
 from ..models import Category, Match, Standing
 from ..parsers.common import norm
+from .rounds import round_dates, slot_round
 
 
 def match_points(own: int, opp: int) -> int:
@@ -191,7 +192,10 @@ def points_rule(category: Category) -> PointsRule:
 
 
 def collect_results(category: Category, provisional_for, include_provisional: bool) -> List[Result]:
-    """Resultados de la categoría; `provisional_for(m)` es Ctx.provisional_for."""
+    """Resultados de la categoría, en el orden en que se jugaron; `provisional_for(m)` es Ctx.provisional_for.
+
+    Van por fecha, no por jornada: un partido adelantado cuenta cuando se jugó.
+    """
     out: List[Result] = []
     for m in category.matches:
         if m.is_bye or not m.away:
@@ -202,7 +206,8 @@ def collect_results(category: Category, provisional_for, include_provisional: bo
             p = provisional_for(m)
             if p:
                 out.append(_result(m, p.home_sets, p.away_sets, p.partials or [], True))
-    return sorted(out, key=lambda r: (r.round_no, _ts(r.starts_at), r.order))
+    rounds = round_dates(category.matches)  # sin fecha: la de su jornada
+    return sorted(out, key=lambda r: (_ts(r.starts_at or rounds.get(r.round_no)), r.round_no, r.order))
 
 
 def _result(m: Match, hs: int, as_: int, partials: list, provisional: bool) -> Result:
@@ -220,15 +225,21 @@ def _ts(dt: Optional[datetime]) -> float:
 # --- evolución ----------------------------------------------------------------
 
 def evolution(category: Category, ours_key: Optional[str]) -> dict:
-    """Posición y puntos de cada equipo al final de cada jornada (solo resultados oficiales)."""
+    """Posición y puntos de cada equipo al final de cada jornada (solo resultados oficiales).
+
+    Cada resultado cuenta en la jornada de calendario en la que se jugó: la jornada 11
+    adelantada a octubre suma ya en la tabla de octubre, como en la clasificación oficial.
+    """
     teams = [s.team for s in category.standings]
     results = collect_results(category, lambda m: None, include_provisional=False)
-    rounds = sorted({r.round_no for r in results})
-    names = {r.round_no: r.round_name for r in results}
+    dates = round_dates(category.matches)
+    slot = {id(r): slot_round(r.starts_at, r.round_no, dates) for r in results}
+    rounds = sorted(set(slot.values()))
+    names = {m.round_no: m.round_name for m in category.matches}
     rule = points_rule(category)
     series: Dict[str, dict] = {}
     for rn in rounds:
-        table = build_table(teams, [r for r in results if r.round_no <= rn], ours_key, rule)
+        table = build_table(teams, [r for r in results if slot[id(r)] <= rn], ours_key, rule)
         for pos, row in enumerate(table, start=1):
             s = series.setdefault(norm(row.team), {"team": row.team, "is_ours": row.is_ours, "positions": [], "points": []})
             s["positions"].append(pos)
@@ -240,7 +251,7 @@ def evolution(category: Category, ours_key: Optional[str]) -> dict:
         for r in final
     )
     return {
-        "rounds": [{"round_no": rn, "round_name": names[rn]} for rn in rounds],
+        "rounds": [{"round_no": rn, "round_name": names.get(rn, f"Jornada {rn}")} for rn in rounds],
         "teams": list(series.values()),
         "approximate": approximate,
     }

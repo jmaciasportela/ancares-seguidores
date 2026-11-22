@@ -287,16 +287,11 @@
   }
   .status.warn {
     background: rgba(242, 165, 22, 0.15);
-    color: #b07400;
+    color: var(--warn-text);
   }
   .status.tour {
-    background: rgba(49, 120, 198, 0.14);
-    color: #2563b0;
-  }
-  @media (prefers-color-scheme: dark) {
-    .status.tour {
-      color: #7fb2ef;
-    }
+    background: var(--info-soft);
+    color: var(--info-text);
   }
   .status.err {
     background: rgba(229, 72, 77, 0.12);

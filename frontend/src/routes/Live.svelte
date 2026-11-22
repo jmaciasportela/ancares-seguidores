@@ -132,12 +132,12 @@
 
 <div class="viewer">
   <header class="bar">
-    <button class="icon-btn" onclick={() => back('/')} aria-label="Volver"><Icon name="back" size={22} /></button>
+    <button class="icon-btn hit" onclick={() => back('/')} aria-label="Volver"><Icon name="back" size={22} /></button>
     <div class="status">
       <b class="state {status.tone}">{#if status.tone === 'live'}<i></i>{/if}{status.text}</b>
       <span>{match ? `${match.category} · ${match.round_name}` : 'Marcador en directo'}</span>
     </div>
-    <button class="icon-btn" onclick={share} disabled={!match} aria-label="Compartir el directo"><Icon name="share" size={20} /></button>
+    <button class="icon-btn hit" onclick={share} disabled={!match} aria-label="Compartir el directo"><Icon name="share" size={20} /></button>
   </header>
 
   {#if missing}
