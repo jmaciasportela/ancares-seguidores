@@ -116,4 +116,36 @@ describe('createEmitter', () => {
     e.dispose();
     vi.useRealTimers();
   });
+
+  const conflict = (message, data = null) => Object.assign(new Error(message), { status: 409, data });
+
+  it('un 409 sin quién emite es un directo cerrado, no un relevo', async () => {
+    api.mockReset();
+    api.mockImplementation(() => Promise.reject(conflict('La federación ya ha publicado el resultado oficial de este partido')));
+    const infos = [];
+    createEmitter('1-1-abcdef12', (i) => infos.push(i));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(infos.at(-1)).toMatchObject({ status: 'closed', by: null, message: expect.stringContaining('oficial') });
+  });
+
+  it('un 409 con quién emite es un relevo', async () => {
+    api.mockReset();
+    api.mockImplementation(() => Promise.reject(conflict('Marcos ya está retransmitiendo este partido', { by: 'Marcos' })));
+    const infos = [];
+    createEmitter('1-1-abcdef12', (i) => infos.push(i));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(infos.at(-1)).toMatchObject({ status: 'lost', by: 'Marcos' });
+  });
+
+  it('tras salir de la pantalla no avisa aunque conteste el reclamo', async () => {
+    api.mockReset();
+    let reject;
+    api.mockImplementation(() => new Promise((_, rj) => (reject = rj)));
+    const infos = [];
+    const e = createEmitter('1-1-abcdef12', (i) => infos.push(i));
+    e.dispose();
+    reject(conflict('Este partido ya ha terminado'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(infos).toHaveLength(0);
+  });
 });

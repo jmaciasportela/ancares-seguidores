@@ -101,7 +101,8 @@ export const claimLive = (liveId, takeover = false) =>
 
 /**
  * Emisor del anotador principal. `onInfo` recibe {status, viewers, by, message}:
- * status = 'connecting' | 'ok' | 'retrying' | 'lost' (otro tomó el relevo) | 'revoked' | 'stopped'.
+ * status = 'connecting' | 'ok' | 'retrying' | 'lost' (otro tomó el relevo) | 'revoked' | 'stopped'
+ * | 'closed' (el directo ya no se admite: resultado oficial publicado, partido terminado...).
  */
 export function createEmitter(liveId, onInfo = () => {}) {
   let seq = 0;
@@ -112,15 +113,18 @@ export function createEmitter(liveId, onInfo = () => {}) {
   let retry = 0;
   let inflight = false;
   let dead = false;
+  let disposed = false; // tras salir de la pantalla no se avisa de nada (un reclamo en vuelo puede contestar después)
   let info = { status: 'connecting', viewers: 0, by: null, message: '' };
-  const set = (patch) => onInfo((info = { ...info, ...patch }));
+  const set = (patch) => !disposed && onInfo((info = { ...info, ...patch }));
 
   function fail(err) {
     if (err.status === 409 || err.status === 401) {
       dead = true;
       clearTimeout(timer);
       clearInterval(beat);
-      set({ status: err.status === 401 ? 'revoked' : 'lost', by: err.data?.by || null, message: err.message });
+      // Solo es un relevo si el servidor dice quién emite ahora; el resto de 409 son directos cerrados
+      const by = err.data?.by || null;
+      set({ status: err.status === 401 ? 'revoked' : by ? 'lost' : 'closed', by, message: err.message });
       return true;
     }
     return false;
@@ -198,6 +202,7 @@ export function createEmitter(liveId, onInfo = () => {}) {
     /** Sale de la pantalla sin liberar el puesto (el partido sigue guardado en el móvil). */
     dispose() {
       dead = true;
+      disposed = true;
       clearTimeout(timer);
       clearInterval(beat);
     },

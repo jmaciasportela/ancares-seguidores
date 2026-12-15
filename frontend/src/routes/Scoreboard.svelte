@@ -189,7 +189,13 @@
   $effect(() => {
     if (!liveId) return;
     const e = createEmitter(liveId, (info) => {
-      if (info.status === 'lost' && liveInfo?.status !== 'lost') toast(`Has dejado de emitir: ${info.by || 'otra persona'} ha tomado el relevo`, 'error', 6000);
+      if (info.status === 'lost' || info.status === 'closed') {
+        // Se avisa una vez y el partido queda «sin emitir» en el móvil: al volver al Marcador
+        // ya no se reclama otra vez (antes cada entrada repetía el aviso)
+        toast(info.status === 'lost' ? `Has dejado de emitir: ${info.by} ha tomado el relevo` : `Has dejado de emitir: ${info.message}`, 'error', 6000);
+        game = { ...game, live: { ...game.live, off: true, by: info.by } };
+        return;
+      }
       if (info.status === 'revoked') refreshScorer();
       liveInfo = info;
     });
@@ -210,7 +216,7 @@
   const offAir = $derived(!!game?.match?.live_id && $scorer.can_publish && !liveId && game.status !== 'finished');
   const opensAt = $derived(offAir && game.wantLive && game.match.live_opens_at ? game.match.live_opens_at : null);
   const offAirLabel = $derived(
-    !offAir ? '' : opensAt && new Date(opensAt) > new Date() ? `⚪ Sin emitir · directo a las ${formatTime(opensAt)}` : '⚪ Sin emitir · tocar para emitir',
+    !offAir ? '' : game.live?.by ? `⚪ Emite ${game.live.by} · tocar para retomar` : opensAt && new Date(opensAt) > new Date() ? `⚪ Sin emitir · directo a las ${formatTime(opensAt)}` : '⚪ Sin emitir · tocar para emitir',
   );
   // Cuando se abre el directo, empieza a emitirse solo
   $effect(() => {
