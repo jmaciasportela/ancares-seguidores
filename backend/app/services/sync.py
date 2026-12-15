@@ -14,7 +14,7 @@ from ..models import Category, SyncLog, utcnow
 from .fetcher import fetch_xls, make_client
 from .importer import import_file
 from .logos_fvcl import search_category_logos
-from . import live, usage
+from . import inbox, live, usage
 from .mailer import send_admin_email
 
 log = logging.getLogger(__name__)
@@ -83,6 +83,9 @@ def daily_job() -> None:
         if gone:
             log.info("Uso: %s dispositivos inactivos borrados", gone)
         live.purge_old(session)  # marcadores en directo de hace más de 2 días
+        gone = inbox.purge_old(session)  # privacidad: mensajes y solicitudes sin actividad en 180 días
+        if gone:
+            log.info("Buzón: %s mensajes o solicitudes antiguos borrados", gone)
     report = sync_categories(source="auto", pause=True)
     failed = [r for r in report if r["status"] in ("blocked", "error")]
     if failed and _last_blocked_email != date.today():

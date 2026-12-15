@@ -92,7 +92,7 @@ La base de datos queda en `./data/ancares.db`. Para tener una copia de seguridad
    - **Manual:** con *Subir* o *Enlace* (PNG, JPG o WebP). Un logo puesto a mano nunca lo sustituye la búsqueda automática.
 
    Las imágenes se convierten a WebP de 160 px y se guardan en `data/logos/`. Los equipos sin logo muestran sus iniciales.
-6. **Feedback:** aquí aparecen los comentarios que mandan las familias desde la pestaña *Club*.
+6. **Feedback:** aquí aparecen los comentarios que mandan las familias desde la pestaña *Club*, y se pueden **responder** para que la respuesta les llegue en la app (ver *Buzón anónimo*).
 
 > La app no se hace pasar por un navegador y descarga como mucho dos veces al día por enlace. Si la federación pide que no se acceda así, pon `POW_ENABLED=false` y usa la subida manual.
 
@@ -202,9 +202,26 @@ El partido en curso se guarda en el móvil, así que no se pierde si se cierra l
 
 **Quién puede publicar:**
 - **Cualquiera:** puede usar el marcador y compartir el resultado por WhatsApp.
-- **Anotadores:** publican el resultado en la app como **provisional**. El admin les crea un código en la pestaña *Anotadores* (se muestra una sola vez) y ellos lo introducen en la app, en *Club → Funciones extra*. Revocar un anotador lo desactiva al momento en todos sus móviles. El admin también puede publicar.
+- **Anotadores:** publican el resultado en la app como **provisional**. Hay dos formas de darse de alta:
+  - **Solicitud desde la app** (lo normal): la familia pulsa *Solicitar ser anotador/a* (en el aviso del Marcador o en *Club → Funciones extra*) y el admin la aprueba en *Anotadores → Solicitudes desde la app*. Su móvil queda activado solo la próxima vez que abre la app, con el aviso «¡Ya eres anotador/a!». No hay que pasarle ningún código.
+  - **Código a mano:** el admin crea el anotador en *Anotadores* (el código se muestra una sola vez) y la persona lo introduce en *Club → Funciones extra*.
+
+  Revocar un anotador lo desactiva al momento en todos sus móviles. El admin también puede publicar.
+- **Quien no es anotador** ve en el Marcador un aviso claro: su marcador se queda en el móvil, las familias no lo verán en directo y el resultado no se publicará. Desde ahí puede pedirlo.
 - **Qué se publica:** el resultado aparece con la etiqueta «Provisional · pendiente de confirmar por la federación», no cuenta para la clasificación y desaparece en cuanto la FVCL publica el oficial. Desde el admin se pueden ver y borrar.
 - **Manda el primero:** si dos anotadores publican el mismo partido, se queda el primero. Solo quien lo publicó puede corregirlo, y el admin siempre puede sustituirlo o borrarlo. Si alguien lo intenta, el marcador le dice quién lo publicó.
+
+## Buzón anónimo: solicitudes de anotador y respuestas
+
+Para hablar con las familias **sin cuentas ni datos personales**, cada móvil tiene un buzón asociado a su número aleatorio (`ancares:device`, el mismo que genera para el aviso de uso). El móvil lo manda en el cuerpo de un POST, nunca en la URL, y el servidor guarda solo un hash propio del buzón (`sha256("buzon:" + id)`), distinto del de las estadísticas de uso, así que no se pueden cruzar. Solo el móvil que tiene el id original puede leer sus respuestas o recoger su activación.
+
+- **Respuestas al feedback:** en *Admin → Feedback*, *Responder*. La familia la ve en **Club → Tus mensajes**, con un punto verde en la pestaña Club. El admin ve si ya la ha visto. Los mensajes enviados con versiones anteriores de la app no tienen buzón y no se pueden responder en la app (se sigue viendo el contacto, si lo dejaron, que sigue siendo opcional).
+- **Solicitudes de anotador:** nombre (el que se verá en «Emite …»), equipo y comentario opcionales. Una solicitud pendiente por móvil; si se reenvía, se actualiza. Al aprobarla se crea el anotador; al rechazarla se puede dejar un mensaje, que la familia ve en *Funciones extra*. Si llega email configurado, avisa de cada solicitud.
+- **Cuándo se comprueba:** al abrir la app y al volver a ella (como mucho una vez por minuto), y al entrar en Club.
+- **Privacidad:** los mensajes, respuestas y solicitudes sin actividad en **180 días** se borran en la sincronización programada.
+- **Límites:** en iPhone, Safari y la app instalada son «móviles» distintos, así que la respuesta llega a donde se escribió. En modo privado el buzón se pierde al cerrar.
+
+El código está en `backend/app/services/inbox.py`, `backend/app/routers/feedback.py` y `frontend/src/lib/inbox.js`.
 
 ## Marcador en directo
 

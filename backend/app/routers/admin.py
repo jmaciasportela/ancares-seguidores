@@ -18,11 +18,14 @@ from ..auth import (
     set_session,
 )
 from ..db import get_session
-from ..models import Category, Feedback, LiveScore, Match, ProvisionalResult, Scorer, Standing, SyncLog, Team, competition_order, utcnow
+from ..models import (
+    Category, Feedback, LiveScore, Match, ProvisionalResult, Scorer, ScorerRequest, Standing, SyncLog, Team, competition_order,
+    utcnow,
+)
 from ..parsers.common import ParseError, norm
 from ..schemas import (
-    BulkIn, CategoryIn, FeedbackPatch, LoginIn, LogoSearchIn, LogoUrlIn, MatchIn, ParseIn, ScheduleIn, ScorerIn, SeasonIn,
-    SyncIn,
+    ApproveIn, BulkIn, CategoryIn, FeedbackPatch, LoginIn, LogoSearchIn, LogoUrlIn, MatchIn, ParseIn, RejectIn, ReplyIn, ScheduleIn,
+    ScorerIn, SeasonIn, SyncIn,
 )
 from ..serializers import category_admin, iso, provisional_out, round_dates, round_shift
 from ..services.fetcher import make_client
@@ -225,7 +228,10 @@ def logs(limit: int = 50, session: Session = Depends(get_session)):
 
 def _feedback_out(f: Feedback) -> dict:
     return {"id": f.id, "created_at": iso(f.created_at), "name": f.name, "contact": f.contact,
-            "kind": f.kind, "message": f.message, "read": f.read}
+            "kind": f.kind, "message": f.message, "read": f.read,
+            # Solo se puede responder en la app a los mensajes enviados con el buzón (no a los antiguos)
+            "can_reply": bool(f.device_key), "reply": f.reply, "replied_at": iso(f.replied_at),
+            "reply_seen": bool(f.reply_seen_at)}
 
 
 @protected.get("/feedback")
@@ -239,6 +245,22 @@ def patch_feedback(feedback_id: int, data: FeedbackPatch, session: Session = Dep
     if not fb:
         raise HTTPException(status_code=404, detail="No encontrado")
     fb.read = data.read
+    session.commit()
+    return _feedback_out(fb)
+
+
+@protected.put("/feedback/{feedback_id}/reply")
+def reply_feedback(feedback_id: int, data: ReplyIn, session: Session = Depends(get_session)):
+    """La respuesta llega al buzón de la app del móvil que envió el mensaje (Club → Tus mensajes)."""
+    fb = session.get(Feedback, feedback_id)
+    if not fb:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    if not fb.device_key:
+        raise HTTPException(status_code=409, detail="Este mensaje no se puede responder en la app (se envió con una versión anterior)")
+    fb.reply = data.reply.strip()
+    fb.replied_at = utcnow()
+    fb.reply_seen_at = None
+    fb.read = True
     session.commit()
     return _feedback_out(fb)
 
@@ -429,6 +451,77 @@ def list_live(session: Session = Depends(get_session)):
             "peak_viewers": max(r.peak_viewers or 0, live.hub.peak.get(r.live_id, 0)),
         })
     return out
+
+
+# --- solicitudes de anotador (desde la app) ---------------------------------------
+
+def _request_out(r: ScorerRequest, cats: dict) -> dict:
+    cat = cats.get(r.category_id)
+    return {"id": r.id, "created_at": iso(r.created_at), "name": r.name, "category": cat.name if cat else None,
+            "note": r.note, "status": r.status, "admin_message": r.admin_message, "scorer_id": r.scorer_id,
+            "decided_at": iso(r.decided_at), "activated_at": iso(r.activated_at)}
+
+
+def _get_request(session: Session, request_id: int) -> ScorerRequest:
+    req = session.get(ScorerRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=404, detail="Solicitud no encontrada")
+    return req
+
+
+@protected.get("/scorer-requests")
+def list_scorer_requests(session: Session = Depends(get_session)):
+    """Pendientes primero; después las decididas en los últimos 30 días."""
+    since = utcnow() - timedelta(days=30)
+    rows = session.scalars(select(ScorerRequest).order_by(ScorerRequest.created_at.desc())).all()
+    cats = {c.id: c for c in session.scalars(select(Category)).all()}
+    pending = [r for r in rows if r.status == "pending"]
+    decided = [r for r in rows if r.status != "pending" and r.decided_at and _aware_dt(r.decided_at) >= since]
+    return [_request_out(r, cats) for r in pending + decided]
+
+
+def _aware_dt(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+@protected.post("/scorer-requests/{request_id}/approve")
+def approve_scorer_request(request_id: int, data: ApproveIn, session: Session = Depends(get_session)):
+    """Crea el anotador; su móvil queda activado la próxima vez que abra la app (sin pasarle ningún código)."""
+    req = _get_request(session, request_id)
+    if req.status != "pending":
+        raise HTTPException(status_code=409, detail="Esta solicitud ya está resuelta")
+    name = (data.name or "").strip() or req.name
+    scorer = Scorer(name=name, code_hash=hash_code(_unique_code(session)))
+    session.add(scorer)
+    session.flush()
+    req.name = name
+    req.status = "approved"
+    req.scorer_id = scorer.id
+    req.decided_at = utcnow()
+    session.commit()
+    cats = {c.id: c for c in session.scalars(select(Category)).all()}
+    return _request_out(req, cats)
+
+
+@protected.post("/scorer-requests/{request_id}/reject")
+def reject_scorer_request(request_id: int, data: RejectIn, session: Session = Depends(get_session)):
+    req = _get_request(session, request_id)
+    if req.status != "pending":
+        raise HTTPException(status_code=409, detail="Esta solicitud ya está resuelta")
+    req.status = "rejected"
+    req.admin_message = (data.message or "").strip() or None
+    req.decided_at = utcnow()
+    session.commit()
+    cats = {c.id: c for c in session.scalars(select(Category)).all()}
+    return _request_out(req, cats)
+
+
+@protected.get("/pending")
+def pending_counts(session: Session = Depends(get_session)):
+    """Puntos de aviso de las pestañas del admin."""
+    feedback = len(session.scalars(select(Feedback.id).where(Feedback.read.is_(False))).all())
+    requests = len(session.scalars(select(ScorerRequest.id).where(ScorerRequest.status == "pending")).all())
+    return {"feedback": feedback, "scorer_requests": requests}
 
 
 @protected.post("/scorers", status_code=201)

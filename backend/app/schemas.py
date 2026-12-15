@@ -42,6 +42,35 @@ class FeedbackIn(BaseModel):
     kind: str = Field(default="otro", pattern="^(error|mejora|otro)$")
     message: str = Field(min_length=3, max_length=4000)
     website: Optional[str] = None  # honeypot: los humanos lo dejan vacío
+    device: Optional[str] = Field(default=None, max_length=64)  # id aleatorio del móvil, para responderle en la app
+
+
+class DeviceIn(BaseModel):
+    device: str = Field(min_length=8, max_length=64)
+
+
+class InboxSeenIn(DeviceIn):
+    replies: List[int] = Field(default_factory=list, max_length=200)
+    notice: bool = False
+
+
+class ScorerRequestIn(DeviceIn):
+    name: str = Field(min_length=2, max_length=100)
+    category_id: Optional[int] = None
+    note: Optional[str] = Field(default=None, max_length=300)
+    website: Optional[str] = None  # honeypot
+
+
+class ReplyIn(BaseModel):
+    reply: str = Field(min_length=1, max_length=4000)
+
+
+class ApproveIn(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=100)
+
+
+class RejectIn(BaseModel):
+    message: Optional[str] = Field(default=None, max_length=500)
 
 
 class FeedbackPatch(BaseModel):

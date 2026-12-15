@@ -45,6 +45,30 @@
     items = items.map((i) => (i.id === item.id ? updated : i));
   }
 
+  // Respuesta: llega al buzón de la app del móvil que envió el mensaje (Club → Tus mensajes)
+  let replying = $state(null); // id del mensaje con el cuadro abierto
+  let replyText = $state('');
+  let sendingReply = $state(false);
+
+  function openReply(item) {
+    replying = item.id;
+    replyText = item.reply || '';
+  }
+
+  async function sendReply(item) {
+    sendingReply = true;
+    try {
+      const updated = await api(`/api/admin/feedback/${item.id}/reply`, { method: 'PUT', json: { reply: replyText } });
+      items = items.map((i) => (i.id === item.id ? updated : i));
+      replying = null;
+      toast('Respuesta enviada: la verá en la app, en Club', 'ok', 4000);
+    } catch (err) {
+      toast(err.message, 'error', 5000);
+    } finally {
+      sendingReply = false;
+    }
+  }
+
   async function remove(item) {
     await api(`/api/admin/feedback/${item.id}`, { method: 'DELETE' });
     items = items.filter((i) => i.id !== item.id);
@@ -91,7 +115,32 @@
       {#if item.name || item.contact}
         <p class="muted small">{item.name || 'Anónimo'}{item.contact ? ` · ${item.contact}` : ''}</p>
       {/if}
+      {#if item.reply && replying !== item.id}
+        <div class="reply">
+          <span class="small"><b>Tu respuesta</b> · {timeAgo(item.replied_at)} · {item.reply_seen ? '✓ vista por la familia' : 'pendiente de ver'}</span>
+          <p>{item.reply}</p>
+        </div>
+      {/if}
+      {#if replying === item.id}
+        <div class="reply-form">
+          <textarea class="input" bind:value={replyText} maxlength="4000" placeholder="Escribe la respuesta. La verá en la app, en Club → Tus mensajes."></textarea>
+          <div class="actions">
+            <button class="btn small primary" onclick={() => sendReply(item)} disabled={sendingReply || !replyText.trim()}>
+              <Icon name="send" size={16} /> {sendingReply ? 'Enviando…' : 'Enviar respuesta'}
+            </button>
+            <button class="btn small ghost" onclick={() => (replying = null)}>Cancelar</button>
+          </div>
+        </div>
+      {/if}
+      {#if !item.can_reply}
+        <p class="muted small">No se puede responder en la app: se envió con una versión anterior.</p>
+      {/if}
       <div class="actions">
+        {#if item.can_reply && replying !== item.id}
+          <button class="btn small primary" onclick={() => openReply(item)}>
+            <Icon name="send" size={16} /> {item.reply ? 'Cambiar respuesta' : 'Responder'}
+          </button>
+        {/if}
         <button class="btn small" onclick={() => toggle(item)}>
           <Icon name="check" size={16} />
           {item.read ? 'Marcar no leído' : 'Marcar leído'}
@@ -169,6 +218,25 @@
     display: flex;
     gap: 8px;
     margin-top: 10px;
+  }
+  .reply {
+    display: grid;
+    gap: 4px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--brand-soft);
+  }
+  .reply p {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.45;
+  }
+  .reply-form {
+    margin-top: 10px;
+  }
+  .reply-form textarea {
+    min-height: 90px;
   }
   .empty {
     display: grid;

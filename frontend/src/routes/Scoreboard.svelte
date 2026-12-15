@@ -10,6 +10,7 @@
   import { claimLive, createEmitter, fromLive, hasProgress, liveScoreText, toLive } from '../lib/live.js';
   import { fly } from '../lib/motion.js';
   import { go, route } from '../lib/router.js';
+  import { inbox } from '../lib/inbox.js';
   import { refreshScorer, scorer } from '../lib/scorer.js';
   import * as S from '../lib/scoring.js';
   import { scoreText, shareText } from '../lib/share.js';
@@ -438,7 +439,7 @@
       <Icon name="score" size={20} /> {starting ? 'Conectando…' : 'Empezar'}
     </button>
     {#if !$scorer.can_publish}
-      <p class="muted small center">Para que las familias lo sigan en directo hace falta un código de anotador (Club → Funciones extra).</p>
+      {@render becomeScorer()}
     {:else if selected === 'free'}
       <p class="warn-note small center">Los partidos libres <b>no se emiten en directo</b>: solo se llevan en este móvil. Para retransmitir, elige un partido de liga.</p>
     {:else if selectedMatch?.live_window && !selectedMatch.live_window.open}
@@ -622,7 +623,7 @@
           </button>
         {/if}
       {:else}
-        <p class="muted small">Para publicarlo en la app necesitas un <b>código de anotador</b>: pídeselo al administrador e introdúcelo en <a href="#/club">Club → Funciones extra</a>.</p>
+        {@render becomeScorer()}
       {/if}
     {/if}
 
@@ -633,6 +634,20 @@
     </div>
   </div>
 {/if}
+
+<!-- Sin permiso de anotador: el marcador se queda en el móvil. Se explica claro y se ofrece pedirlo. -->
+{#snippet becomeScorer()}
+  <div class="scorer-cta card">
+    <p><b>Sin ser anotador/a, este marcador se queda en tu móvil:</b> las familias no lo verán en directo y el resultado no se publicará en la app.</p>
+    {#if $inbox.request?.status === 'pending'}
+      <p class="muted">⏳ Ya has solicitado ser anotador/a. Cuando el administrador lo apruebe, este móvil se activará solo y te avisaremos.</p>
+    {:else}
+      <p class="muted">Puedes seguir usándolo para apuntar el tanteo y compartirlo por WhatsApp.</p>
+      <button class="btn primary" onclick={() => go('/club?anotador=1')}><Icon name="key" size={18} /> Solicitar ser anotador/a</button>
+      <a class="small" href="#/club?anotador=1">¿Ya tienes un código?</a>
+    {/if}
+  </div>
+{/snippet}
 
 <!-- Otra persona ya retransmite este partido -->
 <BottomSheet open={!!conflict} onClose={() => (conflict = null)}>
@@ -814,6 +829,25 @@
     cursor: pointer;
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
+  }
+  .scorer-cta {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1.5px solid rgba(242, 165, 22, 0.55);
+    background: rgba(242, 165, 22, 0.1);
+    font-size: 14.5px;
+    line-height: 1.45;
+    text-align: left;
+  }
+  .scorer-cta p {
+    margin: 0;
+  }
+  .scorer-cta a {
+    justify-self: center;
+    color: var(--brand-text);
+    font-weight: 650;
   }
   .warn-note {
     margin: 8px 0 0;

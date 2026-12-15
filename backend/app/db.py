@@ -41,6 +41,7 @@ ADDED_COLUMNS = {
     "sync_logs": {"details": "TEXT"},
     "matches": {"excel_starts_at": "DATETIME", "excel_venue": "VARCHAR(200)", "schedule_override": "BOOLEAN DEFAULT 0"},
     "live_scores": {"leads": "JSON", "peak_viewers": "INTEGER DEFAULT 0"},
+    "feedback": {"device_key": "VARCHAR(64)", "reply": "TEXT", "replied_at": "DATETIME", "reply_seen_at": "DATETIME"},
 }
 
 

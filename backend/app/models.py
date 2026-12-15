@@ -117,6 +117,11 @@ class Feedback(Base):
     kind: Mapped[str] = mapped_column(String(20), default="otro")
     message: Mapped[str] = mapped_column(Text)
     read: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Buzón anónimo: hash del id aleatorio del móvil que lo envió (para que solo él vea la respuesta)
+    device_key: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    reply: Mapped[Optional[str]] = mapped_column(Text)
+    replied_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    reply_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class SyncLog(Base):
@@ -157,6 +162,26 @@ class Scorer(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ScorerRequest(Base):
+    """Solicitud de ser anotador hecha desde la app. Al aprobarla, el móvil que la pidió
+    queda activado la próxima vez que abre la app (se identifica por el hash de su id aleatorio)."""
+
+    __tablename__ = "scorer_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    device_key: Mapped[str] = mapped_column(String(64), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    note: Mapped[Optional[str]] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | approved | rejected
+    admin_message: Mapped[Optional[str]] = mapped_column(String(500))
+    scorer_id: Mapped[Optional[int]] = mapped_column(ForeignKey("scorers.id", ondelete="SET NULL"))
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    activated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))  # el móvil recogió la activación
+    notice_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))  # vio el aviso (o el rechazo)
 
 
 class ProvisionalResult(Base):

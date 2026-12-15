@@ -1,5 +1,6 @@
 <script>
   import Icon from './Icon.svelte';
+  import { inbox } from '../lib/inbox.js';
 
   let { active } = $props();
 
@@ -47,7 +48,10 @@
         class:active={item.id === active}
         aria-current={item.id === active ? 'page' : undefined}
       >
-        <Icon name={item.icon} size={23} stroke={item.id === active ? 2.3 : 1.9} />
+        <span class="ico">
+          <Icon name={item.icon} size={23} stroke={item.id === active ? 2.3 : 1.9} />
+          {#if item.id === 'club' && $inbox.unseen > 0}<i class="dot" aria-label="Novedades en Club"></i>{/if}
+        </span>
         <span>{item.label}</span>
       </a>
     {/each}
@@ -55,6 +59,20 @@
 </nav>
 
 <style>
+  .ico {
+    position: relative;
+    display: inline-grid;
+  }
+  .dot {
+    position: absolute;
+    top: -2px;
+    right: -4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--brand);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
   .nav {
     view-transition-name: bottom-nav; /* no se mueve al cambiar de pantalla */
     position: fixed;

@@ -1,9 +1,12 @@
 <script>
   import Icon from '../components/Icon.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api, resource } from '../lib/api.js';
+  import { checkInbox, inbox, markSeen, requestScorer } from '../lib/inbox.js';
+  import { timeAgo } from '../lib/format.js';
+  import { deviceId } from '../lib/usage.js';
   import { joinScorer, leaveScorer, refreshScorer, scorer } from '../lib/scorer.js';
-  import { go } from '../lib/router.js';
+  import { go, route } from '../lib/router.js';
   import { fly, pop } from '../lib/motion.js';
   import { shareApp } from '../lib/share.js';
   import { toast } from '../lib/toast.js';
@@ -39,10 +42,56 @@
   let sending = $state(false);
   let sent = $state(false);
 
-  // --- funciones extra: código de anotador ---
+  // --- funciones extra: código de anotador y solicitud ---
   let code = $state('');
   let joining = $state(false);
-  onMount(refreshScorer);
+  const req = $derived($inbox.request);
+  let reqOpen = $state(false);
+  let reqForm = $state({ name: '', category_id: '', note: '', website: '' });
+  let requesting = $state(false);
+  let extraEl;
+
+  // --- buzón: respuestas del club (solo de este móvil) ---
+  let fresh = $state(new Set()); // las que eran nuevas al entrar: siguen marcadas mientras se ve la pantalla
+  const replies = $derived($inbox.replies);
+
+  onMount(async () => {
+    refreshScorer();
+    const box = await checkInbox({ force: true });
+    fresh = new Set(box.replies.filter((r) => !r.seen).map((r) => r.id));
+    const rejected = box.request?.status === 'rejected' && !box.request.seen;
+    if (fresh.size || rejected) setTimeout(() => markSeen({ replies: [...fresh], notice: rejected }), 1500);
+    // Desde el Marcador: «Solicitar ser anotador/a» abre aquí el formulario
+    if ($route.query.get('anotador')) {
+      if (!box.request || box.request.status === 'rejected') reqOpen = true;
+      await tick();
+      extraEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  });
+
+  async function sendRequest(e) {
+    e.preventDefault();
+    if (reqForm.website) return;
+    if (reqForm.name.trim().length < 2) {
+      toast('Escribe tu nombre', 'error');
+      return;
+    }
+    requesting = true;
+    try {
+      await requestScorer({ name: reqForm.name.trim(), category_id: Number(reqForm.category_id) || null, note: reqForm.note.trim() });
+      reqOpen = false;
+      toast('Solicitud enviada. Te avisaremos aquí cuando esté aprobada', 'ok', 5000);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      requesting = false;
+    }
+  }
+
+  function editRequest() {
+    reqForm = { ...reqForm, name: req?.name || reqForm.name };
+    reqOpen = true;
+  }
 
   // Acceso al admin desde la app instalada (no hay barra de direcciones):
   // 5 toques seguidos sobre la versión. Con sesión de admin, enlace visible.
@@ -78,7 +127,7 @@
     }
     sending = true;
     try {
-      await api('/api/feedback', { method: 'POST', json: form });
+      await api('/api/feedback', { method: 'POST', json: { ...form, device: deviceId() } });
       sent = true;
       form = { kind: 'mejora', name: '', contact: '', message: '', website: '' };
     } catch (err) {
@@ -95,6 +144,25 @@
     <h1>Voleibol Ancares</h1>
     <p class="muted">Sigue al club en sus redes</p>
   </header>
+
+  {#if replies.length}
+    <h2 class="section-title msgs-title">Tus mensajes</h2>
+    <div class="msgs">
+      {#each replies as r (r.id)}
+        <div class="card msg" class:new={fresh.has(r.id)} in:fly={{ y: 12 }}>
+          <p class="mine"><span class="muted small">Escribiste {timeAgo(r.created_at)}:</span> {r.message}</p>
+          <div class="answer">
+            <span class="who">
+              <Icon name="club" size={16} /> Respuesta del club
+              {#if fresh.has(r.id)}<span class="chip brand">Nueva</span>{/if}
+              <span class="muted small when">{timeAgo(r.replied_at)}</span>
+            </span>
+            <p>{r.reply}</p>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {/if}
 
   <div class="socials">
     {#each socials as s, i}
@@ -116,6 +184,7 @@
       <p>Los datos salen de la <a href="https://fvcl.es" target="_blank" rel="noopener">Federación de Voleibol de Castilla y León</a> y se actualizan dos veces al día. Puede haber retrasos o errores; <b>si hay dudas, manda la web oficial</b>.</p>
       <p class="muted small">Se ofrece tal cual, sin garantía de ningún tipo.</p>
       <p class="muted small">Para saber cuántas familias la usan, la app envía un aviso anónimo (un número aleatorio del móvil, si está instalada y la versión). Sin nombres, sin IPs y sin publicidad; se borra a los 6 meses.</p>
+      <p class="muted small">Las respuestas a tus mensajes y tu solicitud de anotador se asocian a ese número aleatorio, no a ti: solo las ve este móvil y se borran a los 6 meses.</p>
     </div>
   </div>
 
@@ -125,6 +194,7 @@
       <span class="big">💚</span>
       <b>¡Gracias por escribir!</b>
       <p class="muted">Lo leeré en cuanto pueda. Recuerda que esto se hace en ratos libres, así que puede tardar un poco.</p>
+      <p class="muted small">Si te respondemos, lo verás aquí, en <b>Club → Tus mensajes</b>, con un punto verde en la pestaña Club.</p>
       <button class="btn small" onclick={() => (sent = false)}>Enviar otro</button>
     </div>
   {:else}
@@ -148,6 +218,7 @@
         <div class="field">
           <label for="fb-contact">Email o teléfono <span class="opt">(opcional)</span></label>
           <input id="fb-contact" class="input" bind:value={form.contact} maxlength="200" autocomplete="email" />
+          <span class="hint">No hace falta: te responderemos aquí, en la app. Solo si prefieres que te escribamos por fuera.</span>
         </div>
       </div>
       <!-- honeypot anti-spam: invisible para personas -->
@@ -191,7 +262,7 @@
   </div>
   <CategoryPicker open={picking} categories={allCats} onClose={() => (picking = false)} />
 
-  <h2 class="section-title">Funciones extra</h2>
+  <h2 class="section-title" id="anotador" bind:this={extraEl}>Funciones extra</h2>
   <div class="card extra">
     {#if $scorer.scorer}
       <div class="extra-on">
@@ -203,7 +274,55 @@
       </div>
       <button class="btn small ghost" onclick={leaveScorer}>Desactivar en este móvil</button>
     {:else}
-      <p class="muted">¿Te ha dado el administrador un código de anotador? Introdúcelo aquí para publicar resultados provisionales desde el Marcador.</p>
+      <div class="extra-on">
+        <span class="key soft"><Icon name="score" size={20} /></span>
+        <div>
+          <b>¿Quieres retransmitir los partidos?</b>
+          <p class="muted">Para emitir el marcador en directo a las familias y publicar los resultados hace falta ser <b>anotador/a del club</b>. Pídelo aquí: no hace falta registrarse.</p>
+        </div>
+      </div>
+      {#if req?.status === 'pending' && !reqOpen}
+        <div class="req-state" in:fly={{ y: 8 }}>
+          <p>⏳ <b>Solicitud enviada</b> como «{req.name}».</p>
+          <p class="muted">El administrador la revisará. Cuando la apruebe, este móvil quedará activado solo y te avisaremos al abrir la app.</p>
+          <button class="link" onclick={editRequest}>Cambiar los datos</button>
+        </div>
+      {:else if req?.status === 'rejected' && !reqOpen}
+        <div class="req-state rejected" in:fly={{ y: 8 }}>
+          <p><b>Tu solicitud no se ha aprobado.</b></p>
+          {#if req.message}<p>«{req.message}»</p>{/if}
+          <button class="btn small ghost" onclick={editRequest}>Volver a solicitarlo</button>
+        </div>
+      {:else if reqOpen}
+        <form class="req-form" onsubmit={sendRequest} in:fly={{ y: 8 }}>
+          <div class="field">
+            <label for="rq-name">Tu nombre</label>
+            <input id="rq-name" class="input" bind:value={reqForm.name} maxlength="100" autocomplete="given-name" required />
+            <span class="hint">Las familias lo verán en los directos («Emite …»). Vale con el nombre de pila.</span>
+          </div>
+          {#if allCats.length}
+            <div class="field">
+              <label for="rq-cat">Equipo <span class="opt">(opcional)</span></label>
+              <select id="rq-cat" class="input" bind:value={reqForm.category_id}>
+                <option value="">—</option>
+                {#each allCats as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+              </select>
+            </div>
+          {/if}
+          <div class="field">
+            <label for="rq-note">Comentario <span class="opt">(opcional)</span></label>
+            <input id="rq-note" class="input" bind:value={reqForm.note} maxlength="300" placeholder="Para que el club sepa quién eres" />
+          </div>
+          <input class="hp" tabindex="-1" autocomplete="off" bind:value={reqForm.website} aria-hidden="true" />
+          <div class="row-btns">
+            <button type="button" class="btn ghost" onclick={() => (reqOpen = false)}>Cancelar</button>
+            <button class="btn primary" disabled={requesting}><Icon name="send" size={16} /> {requesting ? 'Enviando…' : 'Enviar solicitud'}</button>
+          </div>
+        </form>
+      {:else}
+        <button class="btn primary wide" onclick={() => (reqOpen = true)}><Icon name="key" size={18} /> Solicitar ser anotador/a</button>
+      {/if}
+      <p class="muted small have-code">¿Ya te ha dado el administrador un código? Escríbelo aquí:</p>
       <form class="code-form" onsubmit={join}>
         <input
           class="input code"
@@ -488,6 +607,90 @@
   .code-form {
     display: flex;
     gap: 8px;
+  }
+  .key.soft {
+    background: var(--brand-soft);
+    color: var(--brand-text);
+  }
+  .have-code {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .req-state {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--brand-soft);
+    justify-items: start;
+  }
+  .req-state.rejected {
+    background: rgba(242, 165, 22, 0.14);
+  }
+  .req-form {
+    display: grid;
+  }
+  .req-form .field:last-of-type {
+    margin-bottom: 10px;
+  }
+  .row-btns {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 8px;
+  }
+  .link {
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--brand-text);
+    text-decoration: underline;
+    padding: 4px 0;
+  }
+  .msgs {
+    display: grid;
+    gap: 10px;
+  }
+  .msgs-title {
+    margin-top: 22px;
+  }
+  .msg {
+    padding: 14px 16px;
+    display: grid;
+    gap: 10px;
+    font-size: 14.5px;
+    text-align: left;
+  }
+  .msg.new {
+    outline: 2px solid var(--brand);
+  }
+  .msg p {
+    margin: 0;
+    line-height: 1.45;
+  }
+  .mine {
+    color: var(--muted);
+  }
+  .answer {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--brand-soft);
+  }
+  .answer p {
+    white-space: pre-line;
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 750;
+    color: var(--brand-text);
+    font-size: 13.5px;
+  }
+  .when {
+    margin-left: auto;
+    font-weight: 500;
   }
   .code {
     flex: 1;

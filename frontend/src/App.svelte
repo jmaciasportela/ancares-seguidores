@@ -5,6 +5,9 @@
   import Celebration from './components/Celebration.svelte';
   import Seasonal from './components/season/Seasonal.svelte';
   import Toasts from './components/Toasts.svelte';
+  import BottomSheet from './components/BottomSheet.svelte';
+  import { activation, markSeen } from './lib/inbox.js';
+  import { go } from './lib/router.js';
   import { resource } from './lib/api.js';
   import { fade, reduced } from './lib/motion.js';
   import { route, viewTransitions } from './lib/router.js';
@@ -63,6 +66,13 @@
     };
   });
 
+  // Aviso «¡Ya eres anotador/a!» cuando el admin aprueba la solicitud de este móvil
+  function closeActivation(target = null) {
+    activation.set(null);
+    markSeen({ notice: true });
+    if (target) go(target);
+  }
+
   $effect(() => {
     // Al cambiar de página, volver arriba
     pageKey;
@@ -100,3 +110,34 @@
 {#if view.nav}
   <BottomNav active={view.nav} />
 {/if}
+
+<BottomSheet open={!!$activation && view.page !== 'admin'} onClose={() => closeActivation()}>
+  <div class="activated">
+    <span class="big" aria-hidden="true">🎉</span>
+    <h3>¡Ya eres anotador/a, {$activation}!</h3>
+    <p>El club ha aprobado tu solicitud. Ya puedes <b>retransmitir los partidos en directo</b> y <b>publicar el resultado</b> desde el Marcador.</p>
+    <p class="muted">El directo se abre 3 horas antes de cada partido de liga. Al terminar, no olvides pulsar «Publicar resultado provisional».</p>
+    <button class="btn primary" onclick={() => closeActivation('/marcador')}>Ir al Marcador</button>
+    <button class="btn ghost" onclick={() => closeActivation()}>Entendido</button>
+  </div>
+</BottomSheet>
+
+<style>
+  .activated {
+    display: grid;
+    gap: 10px;
+    text-align: center;
+  }
+  .activated .big {
+    font-size: 44px;
+    line-height: 1;
+  }
+  .activated h3 {
+    font-size: 21px;
+    font-weight: 850;
+  }
+  .activated p {
+    margin: 0;
+    line-height: 1.45;
+  }
+</style>

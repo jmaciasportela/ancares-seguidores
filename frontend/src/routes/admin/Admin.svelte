@@ -19,6 +19,22 @@
   let busy = $state(false);
   let tab = $state('categorias');
   const shared = $derived(Number($route.query.get('shared') || 0));
+  // Puntos en las pestañas: feedback sin leer y solicitudes de anotador pendientes
+  let pending = $state({ feedback: 0, scorer_requests: 0 });
+  async function loadPending() {
+    try {
+      pending = await api('/api/admin/pending');
+    } catch {
+      /* sin sesión todavía */
+    }
+  }
+  $effect(() => {
+    if (authed) {
+      tab;
+      loadPending();
+    }
+  });
+  const badge = (id) => (id === 'anotadores' ? pending.scorer_requests : id === 'feedback' ? pending.feedback : 0);
 
   onMount(async () => {
     try {
@@ -88,7 +104,9 @@
 
     <div class="tabs">
       {#each tabs as t}
-        <button class:on={tab === t.id} onclick={() => (tab = t.id)}><Icon name={t.icon} size={17} /> {t.label}</button>
+        <button class:on={tab === t.id} onclick={() => (tab = t.id)}>
+          <Icon name={t.icon} size={17} /> {t.label}{#if badge(t.id)}<span class="count">{badge(t.id)}</span>{/if}
+        </button>
       {/each}
     </div>
 
@@ -163,6 +181,18 @@
     font-weight: 650;
     font-size: 14px;
     white-space: nowrap;
+  }
+  .count {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #f2a516;
+    color: #3a2600;
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-grid;
+    place-items: center;
   }
   .tabs button.on {
     background: var(--brand);
